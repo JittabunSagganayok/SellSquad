@@ -20,7 +20,6 @@ import {
   Radar,
   Send,
   ShieldCheck,
-  Sparkles,
   Star,
   Video,
 } from "lucide-react";
@@ -42,8 +41,8 @@ export default function LandingPage() {
       <div className="sticky top-4 z-50 px-4">
         <header className="mx-auto flex h-16 max-w-[1100px] items-center justify-between rounded-2xl border border-slate-200/70 bg-white/92 px-5 shadow-sm backdrop-blur-md">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 shadow-md shadow-sky-500/20">
-              <DetectiveLogoIcon className="h-7 w-7" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-sm shadow-sky-500/20">
+              <DetectiveLogoIcon className="h-5 w-5" />
             </span>
             <span className="text-xl font-bold tracking-tight text-slate-900">
               SellScout
@@ -94,13 +93,8 @@ export default function LandingPage() {
           className="pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-gradient-to-r from-amber-200/35 via-sky-200/35 to-indigo-200/30 blur-3xl"
         />
 
-        {/* Animated Cute Detective Mascot Showcase */}
+        {/* Studio Mascot + Live Buyer Signal UI Card (Zero Stacked Pill Clutter) */}
         <DetectiveHeroMascot />
-
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-white/90 px-4 py-1.5 text-xs font-semibold text-sky-700 shadow-xs backdrop-blur-xs">
-          <Sparkles className="h-3.5 w-3.5 text-sky-500" />
-          นักสืบการตลาดและปิดการขาย AI ประจำธุรกิจคุณ · ทำงาน 24 ชั่วโมง
-        </div>
 
         <h1 className="mx-auto max-w-4xl text-4xl leading-[1.35] font-bold tracking-tight text-slate-900 sm:text-5xl md:text-6xl md:leading-[1.32]">
           ส่องหาลูกค้าพร้อมซื้อจาก{" "}
@@ -555,8 +549,8 @@ export default function LandingPage() {
       <footer className="border-t border-slate-200/70 bg-white py-12">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-slate-900 to-indigo-950">
-              <DetectiveLogoIcon className="h-6 w-6" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600">
+              <DetectiveLogoIcon className="h-4 w-4" />
             </span>
             <span className="font-bold text-slate-900">SellScout</span>
             <span>— นักสืบโซเชียล AI ประจำธุรกิจไทย</span>
