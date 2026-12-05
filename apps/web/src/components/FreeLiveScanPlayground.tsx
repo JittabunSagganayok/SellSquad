@@ -1,0 +1,540 @@
+"use client";
+
+import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
+import { LineLogo } from "@/components/SocialLogos";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Loader2,
+  Lock,
+  QrCode,
+  Search,
+  UserCheck,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+interface UnlockedLeadItem {
+  id: string;
+  platform: string;
+  sourceLabel: string;
+  intentScore: number;
+  contentText: string;
+  postUrl: string;
+  suggestedReply: string;
+}
+
+interface LockedLeadItem {
+  id: string;
+  platform: string;
+  sourceLabel: string;
+  intentScore: number;
+  teaserText: string;
+}
+
+interface MemberInfo {
+  name: string;
+  contact: string;
+  provider: string;
+}
+
+const PRESET_EXAMPLES = [
+  { label: "Rolex Submariner มือสอง", tag: "นาฬิกา/แบรนด์เนม" },
+  { label: "ขาย Honda Civic FE", tag: "รถบ้านมือสอง" },
+  { label: "กระเป๋า Celine มือสอง", tag: "ส่งต่อของสะสม" },
+  { label: "เซรั่มลดรอยสิวผิวแพ้ง่าย", tag: "ร้านค้า/แบรนด์" },
+];
+
+export function FreeLiveScanPlayground() {
+  const [query, setQuery] = useState("Rolex Submariner มือสอง");
+  const [member, setMember] = useState<MemberInfo | null>(null);
+  const [scansRemaining, setScansRemaining] = useState<number>(3);
+  const [scansMax, setScansMax] = useState<number>(3);
+
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [signupName, setSignupName] = useState("");
+  const [signupContact, setSignupContact] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  const [scanning, setScanning] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [quotaExhausted, setQuotaExhausted] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<{
+    query: string;
+    totalFound: number;
+    unlockedLeads: UnlockedLeadItem[];
+    lockedLeads: LockedLeadItem[];
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/member/session")
+      .then((r) => r.json())
+      .then(
+        (data: {
+          authenticated?: boolean;
+          member?: MemberInfo;
+          scansRemaining?: number;
+          scansMax?: number;
+        }) => {
+          if (data.authenticated && data.member) {
+            setMember(data.member);
+          }
+          if (typeof data.scansRemaining === "number") {
+            setScansRemaining(data.scansRemaining);
+          }
+          if (typeof data.scansMax === "number") {
+            setScansMax(data.scansMax);
+          }
+        },
+      )
+      .catch(() => {});
+  }, []);
+
+  async function executeLiveScan(targetQuery: string) {
+    setErrorMsg(null);
+    setQuotaExhausted(false);
+    setScanning(true);
+
+    try {
+      const res = await fetch("/api/trial-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: targetQuery }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        code?: string;
+        error?: string;
+        query?: string;
+        totalFound?: number;
+        unlockedLeads?: UnlockedLeadItem[];
+        lockedLeads?: LockedLeadItem[];
+        scansRemaining?: number;
+      };
+
+      if (res.status === 401 || data.code === "AUTH_REQUIRED") {
+        setScanning(false);
+        setShowAuthModal(true);
+        return;
+      }
+
+      if (res.status === 402 || data.code === "QUOTA_EXHAUSTED") {
+        setScanning(false);
+        setScansRemaining(0);
+        setQuotaExhausted(true);
+        setErrorMsg(data.error ?? "คุณใช้สิทธิ์ทดลองสแกนฟรีครบ 3 ครั้งแล้ว");
+        return;
+      }
+
+      if (!res.ok || !data.ok) {
+        setScanning(false);
+        setErrorMsg(data.error ?? "ไม่สามารถสแกนได้ในขณะนี้");
+        return;
+      }
+
+      if (typeof data.scansRemaining === "number") {
+        setScansRemaining(data.scansRemaining);
+      }
+
+      setScanResult({
+        query: data.query ?? targetQuery,
+        totalFound: data.totalFound ?? 0,
+        unlockedLeads: data.unlockedLeads ?? [],
+        lockedLeads: data.lockedLeads ?? [],
+      });
+    } catch {
+      setErrorMsg("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!query.trim()) return;
+    if (!member) {
+      setShowAuthModal(true);
+      return;
+    }
+    void executeLiveScan(query.trim());
+  }
+
+  async function handleQuickMemberSignIn(provider: "line" | "google") {
+    setAuthSubmitting(true);
+    try {
+      const res = await fetch("/api/member/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider,
+          name:
+            signupName.trim() ||
+            (provider === "line" ? "สมาชิก LINE" : "สมาชิก Google"),
+          contact: signupContact.trim() || `${provider}-member`,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        member?: MemberInfo;
+      };
+      if (data.ok && data.member) {
+        setMember(data.member);
+        setShowAuthModal(false);
+        // Refresh session quota & immediately run the pending scan!
+        const sessRes = await fetch("/api/member/session");
+        const sessData = (await sessRes.json()) as { scansRemaining?: number };
+        if (typeof sessData.scansRemaining === "number") {
+          setScansRemaining(sessData.scansRemaining);
+        }
+        if (query.trim()) {
+          void executeLiveScan(query.trim());
+        }
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function handleSignOut() {
+    await fetch("/api/member/session", { method: "DELETE" });
+    setMember(null);
+    setScanResult(null);
+  }
+
+  function handleCopyReply(id: string, text: string) {
+    void navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  return (
+    <section id="try-scan" className="mx-auto max-w-4xl px-4 pb-16">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-[0_12px_40px_rgba(15,23,42,0.06)] md:p-8">
+        {/* Top Bar: Title + Member Quota Pill */}
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-sky-600">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              ทดลองใช้ฟรีบนหน้าเว็บ (1 ฟีเจอร์ · สำหรับสมาชิก)
+            </div>
+            <h2 className="mt-1 text-xl font-bold text-slate-900 md:text-2xl">
+              ลองสแกนหาคนที่กำลังประกาศซื้อของชิ้นเดียวกับคุณตอนนี้
+            </h2>
+          </div>
+
+          {member ? (
+            <div className="flex items-center gap-2 self-start rounded-full border border-emerald-200 bg-emerald-50/80 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 sm:self-auto">
+              <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>
+                {member.name} · ฟรีเหลือ{" "}
+                <strong className="tabular-nums">
+                  {scansRemaining}/{scansMax}
+                </strong>{" "}
+                ครั้ง
+              </span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="ml-1 text-[11px] font-normal text-slate-400 underline hover:text-slate-600"
+              >
+                สลับบัญชี
+              </button>
+            </div>
+          ) : (
+            <span className="self-start rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-600 sm:self-auto">
+              สมัครสมาชิกฟรี · สแกนสดได้ {scansMax} ครั้ง
+            </span>
+          )}
+        </div>
+
+        {/* Search Input Form */}
+        <form
+          onSubmit={handleFormSubmit}
+          className="mt-5 flex flex-col gap-2.5 sm:flex-row"
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              required
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="พิมพ์ของที่อยากขาย เช่น Rolex Submariner, ขาย Civic FE, เซรั่มลดรอยสิว..."
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 py-3.5 pr-4 pl-11 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={scanning}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+          >
+            {scanning ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                กำลังส่องโพสต์สด...
+              </>
+            ) : (
+              <>
+                ทดลองสแกนหาคนซื้อฟรี
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </form>
+
+        {/* Quick Preset Chips (C2C + B2B Examples) */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-400">ตัวอย่างยอดฮิต:</span>
+          {PRESET_EXAMPLES.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setQuery(item.label)}
+              className={`cursor-pointer rounded-full border px-3 py-1 font-medium transition ${
+                query === item.label
+                  ? "border-sky-300 bg-sky-50 text-sky-700"
+                  : "border-slate-200/80 bg-white text-slate-600 hover:border-slate-300"
+              }`}
+            >
+              {item.label}{" "}
+              <span className="text-[10px] text-slate-400">({item.tag})</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Error or Quota Exhausted Banner */}
+        {errorMsg && (
+          <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 sm:flex-row sm:items-center">
+            <p className="text-xs font-semibold text-amber-900">{errorMsg}</p>
+            {quotaExhausted && (
+              <a
+                href="#pricing"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                ปลดล็อกตั๋ว 30 วัน ฿199
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Member Sign-Up / Login Gate Modal (Shown when Guest clicks Scan) */}
+        {showAuthModal && (
+          <div className="mt-6 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/70 via-white to-indigo-50/60 p-5 shadow-sm md:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <CuteDetectiveSvg className="h-14 w-14 shrink-0" />
+                <div>
+                  <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                    สำหรับสมาชิกเท่านั้น · ไม่มีค่าใช้จ่าย
+                  </span>
+                  <h3 className="mt-1 text-base font-bold text-slate-900 md:text-lg">
+                    สมัครสมาชิกฟรีเพื่อดูผลสแกน &ldquo;{query}&rdquo;
+                  </h3>
+                  <p className="font-body text-xs text-slate-500">
+                    รับสิทธิ์กดสแกนหาคนซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (ไม่ต้องผูกบัตรเครดิต)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={signupName}
+                onChange={(e) => setSignupName(e.target.value)}
+                placeholder="ชื่อเล่น / ชื่อร้านของคุณ (เช่น คุณนนท์)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
+              />
+              <input
+                type="text"
+                value={signupContact}
+                onChange={(e) => setSignupContact(e.target.value)}
+                placeholder="LINE ID หรือเบอร์โทร (รับแจ้งเตือนภายหลัง)"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
+              />
+            </div>
+
+            <div className="mt-3.5 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={() => handleQuickMemberSignIn("line")}
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
+              >
+                <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
+                เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
+              </button>
+              <button
+                type="button"
+                disabled={authSubmitting}
+                onClick={() => handleQuickMemberSignIn("google")}
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              >
+                ดำเนินการต่อด้วยบัญชี Google
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Live Scan Results (2 Unlocked + Server-Redacted Blurred Paywall) */}
+        {scanResult && (
+          <div className="mt-6 space-y-4 border-t border-slate-100 pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-slate-900">
+                พบโพสต์ที่เกี่ยวข้องกับ &ldquo;{scanResult.query}&rdquo; จำนวน{" "}
+                <span className="text-sky-600">{scanResult.totalFound} รายการ</span>{" "}
+                <span className="text-xs font-normal text-slate-500">
+                  (โหมดทดลองฟรีเปิดดูเต็ม 2 รายการแรก)
+                </span>
+              </p>
+              <span className="text-xs font-medium text-slate-500">
+                เหลือโควตาสแกนฟรี {scansRemaining}/{scansMax} ครั้ง
+              </span>
+            </div>
+
+            {/* 2 Unlocked Buyer Posts */}
+            <div className="grid gap-3.5 md:grid-cols-2">
+              {scanResult.unlockedLeads.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        {lead.sourceLabel}
+                      </span>
+                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-700 ring-1 ring-emerald-200/80">
+                        โอกาสซื้อ {lead.intentScore}%
+                      </span>
+                    </div>
+                    <p className="font-body mt-2 text-xs leading-relaxed font-medium text-slate-900">
+                      &ldquo;{lead.contentText}&rdquo;
+                    </p>
+
+                    <div className="mt-3 rounded-xl border border-slate-200/80 bg-white p-3">
+                      <p className="text-[11px] font-bold text-sky-700">
+                        ข้อความที่ AI ร่างให้พร้อมส่ง:
+                      </p>
+                      <p className="font-body mt-1 text-xs leading-relaxed text-slate-700">
+                        {lead.suggestedReply}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyReply(lead.id, lead.suggestedReply)
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {copiedId === lead.id ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          คัดลอกแล้ว
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          คัดลอกคำตอบ
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={lead.postUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-sky-700"
+                    >
+                      เปิดโพสต์
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Locked / Blurred Remaining Posts + 199฿ / 990฿ Upgrade Hook */}
+            {scanResult.lockedLeads.length > 0 && (
+              <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                {/* Blurred Preview Rows */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none space-y-2.5 opacity-55 blur-[3.5px] select-none"
+                >
+                  {scanResult.lockedLeads.slice(0, 3).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs"
+                    >
+                      <span>
+                        <strong>{item.sourceLabel}:</strong> {item.teaserText}{" "}
+                        พร้อมซื้อนัดรับได้รบกวนทักแชทแจ้งรายละเอียด
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        โอกาสซื้อ {item.intentScore}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Crisp Upgrade Overlay Card */}
+                <div className="relative mt-2 flex flex-col items-center justify-between gap-4 rounded-2xl border border-sky-200/90 bg-white/95 p-4 text-center shadow-md sm:flex-row sm:text-left">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                      <Lock className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        ปลดล็อกอีก {scanResult.lockedLeads.length} โพสต์ + ให้บอทเฝ้าโซเชียลเด้งเข้า LINE อัตโนมัติ 24 ชม.
+                      </p>
+                      <p className="font-body mt-0.5 text-xs text-slate-500">
+                        ขายของส่วนตัวชิ้นเดียวใช้ตั๋ว{" "}
+                        <strong className="text-slate-800">
+                          Personal Pass ฿199 / 30 วัน
+                        </strong>{" "}
+                        (สแกน QR PromptPay จบ ไม่ตัดบัตรซ้ำ) หรือร้านค้ามีเพจเลือก{" "}
+                        <strong className="text-sky-700">Shop Pro ฿990/ด.</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Link
+                      href="/dashboard/billing"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:brightness-105"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      ปลดล็อก ฿199 (QR PromptPay)
+                    </Link>
+                    <a
+                      href="#pricing"
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      เทียบแพ็กเกจ
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -138,7 +138,9 @@ export const workspaces = pgTable("workspaces", {
   slug: varchar("slug", { length: 80 }).notNull().unique(),
   planTier: planTierEnum("plan_tier").notNull().default("free_trial"),
   creditBalance: integer("credit_balance").notNull().default(0),
+  freeScansUsed: integer("free_scans_used").notNull().default(0),
   freeCopilotUsed: integer("free_copilot_used").notNull().default(0),
+  passExpiresAt: timestamp("pass_expires_at", { withTimezone: true }),
   extensionApiTokenHash: varchar("extension_api_token_hash", { length: 64 }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

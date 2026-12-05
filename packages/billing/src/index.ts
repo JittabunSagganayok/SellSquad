@@ -73,7 +73,9 @@ export async function createPromptPayTopupCheckout(params: {
 }
 
 /**
- * Creates a Stripe Thailand Monthly Subscription Checkout Session.
+ * Creates a Stripe Thailand Checkout Session for SellScout Plans:
+ * - `personal` (199 THB): One-time 30-day pass via QR PromptPay / Card (NO auto-renewal!)
+ * - `pro` (990 THB) & `agency` (2,490 THB): Monthly subscription
  */
 export async function createPlanSubscriptionCheckout(params: {
   workspaceId: string;
@@ -85,6 +87,39 @@ export async function createPlanSubscriptionCheckout(params: {
   const stripe = getStripeClient();
   const plan = SELLSQUAD_PLANS[params.tier];
 
+  if (plan.billingMode === "one_time_30d") {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["promptpay", "card"],
+      customer_email: params.customerEmail,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "thb",
+            unit_amount: plan.priceThb * 100,
+            product_data: {
+              name: `SellScout — ${plan.nameTh} (ตั๋ว 30 วัน)`,
+              description: `${plan.taglineTh} · จ่ายครั้งเดียว ไม่ตัดบัตรซ้ำ`,
+            },
+          },
+        },
+      ],
+      metadata: {
+        checkoutKind: "personal_pass_30d",
+        workspaceId: params.workspaceId,
+        tier: plan.tier,
+      },
+      success_url: params.successUrl,
+      cancel_url: params.cancelUrl,
+    });
+
+    if (!session.url) {
+      throw new Error("ไม่สามารถสร้างลิงก์สแกน QR PromptPay ได้");
+    }
+    return { checkoutUrl: session.url };
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     payment_method_types: ["card"],
@@ -95,7 +130,7 @@ export async function createPlanSubscriptionCheckout(params: {
         price_data: {
           currency: "thb",
           recurring: { interval: "month" },
-          unit_amount: plan.priceThbMonthly * 100,
+          unit_amount: plan.priceThb * 100,
           product_data: {
             name: `SellScout — แพ็กเกจ ${plan.nameTh}`,
             description: `${plan.taglineTh} (พร้อมเครดิตคลิป AI ${plan.includedMonthlyCredits} เครดิต/เดือน)`,
@@ -155,7 +190,11 @@ export async function handleStripeWebhookPayload(
     const kind = session.metadata?.checkoutKind;
     const workspaceId = session.metadata?.workspaceId;
 
-    if (workspaceId && kind === "credit_topup" && session.payment_status === "paid") {
+    if (
+      workspaceId &&
+      kind === "credit_topup" &&
+      session.payment_status === "paid"
+    ) {
       const credits = Number(session.metadata?.credits ?? 0);
       if (credits > 0) {
         await grantCreditsFromBilling(db, {
@@ -168,12 +207,28 @@ export async function handleStripeWebhookPayload(
       }
     }
 
+    if (
+      workspaceId &&
+      kind === "personal_pass_30d" &&
+      session.payment_status === "paid"
+    ) {
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await db
+        .update(workspaces)
+        .set({
+          planTier: "personal",
+          passExpiresAt: expiresAt,
+          updatedAt: new Date(),
+        })
+        .where(eq(workspaces.id, workspaceId));
+    }
+
     if (workspaceId && kind === "plan_subscription") {
-      const tier = (session.metadata?.tier ?? "starter") as
-        | "starter"
+      const tier = (session.metadata?.tier ?? "pro") as
+        | "personal"
         | "pro"
         | "agency";
-      const includedCredits = Number(session.metadata?.includedCredits ?? 5);
+      const includedCredits = Number(session.metadata?.includedCredits ?? 10);
 
       await db
         .update(workspaces)
@@ -206,13 +261,15 @@ export async function handleStripeWebhookPayload(
           });
       }
 
-      await grantCreditsFromBilling(db, {
-        workspaceId,
-        stripeEventId: event.id,
-        credits: includedCredits,
-        reason: "plan_monthly_grant",
-        note: `เครดิตรายเดือนแพ็กเกจ ${SELLSQUAD_PLANS[tier].nameTh}`,
-      });
+      if (includedCredits > 0) {
+        await grantCreditsFromBilling(db, {
+          workspaceId,
+          stripeEventId: event.id,
+          credits: includedCredits,
+          reason: "plan_monthly_grant",
+          note: `เครดิตรายเดือนแพ็กเกจ ${SELLSQUAD_PLANS[tier].nameTh}`,
+        });
+      }
     }
   }
 

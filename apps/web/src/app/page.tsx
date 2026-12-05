@@ -9,9 +9,14 @@ import {
   FbCommentThreadMockup,
   FbRadarToLineMockup,
 } from "@/components/FacebookMockups";
+import { FreeLiveScanPlayground } from "@/components/FreeLiveScanPlayground";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { LineLogo, SocialPlatformShowcase } from "@/components/SocialLogos";
-import { CREDIT_TOPUP_PACKS, SELLSQUAD_PLANS } from "@sellsquad/billing/plans";
+import {
+  CREDIT_TOPUP_PACKS,
+  FREE_TRIAL_PLAN,
+  SELLSQUAD_PLANS,
+} from "@sellsquad/billing/plans";
 import {
   ArrowRight,
   Check,
@@ -49,21 +54,24 @@ export default function LandingPage() {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#squad" className="transition hover:text-slate-900">
-              ทีม AI ทั้ง 4 ด้าน
+          <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+            <a
+              href="#try-scan"
+              className="font-semibold text-emerald-700 transition hover:text-emerald-800"
+            >
+              ทดลองสแกนฟรี
             </a>
-            <a href="#workflow" className="transition hover:text-slate-900">
-              วิธีทำงาน
+            <a href="#squad" className="transition hover:text-slate-900">
+              ฟีเจอร์หลัก
             </a>
             <a href="#pricing" className="transition hover:text-slate-900">
-              แพ็กเกจ & เครดิต
+              แพ็กเกจราคา
             </a>
             <Link
               href="/dashboard"
-              className="transition hover:text-sky-600 font-semibold"
+              className="font-semibold transition hover:text-sky-600"
             >
-              ทดลองเปิด Dashboard
+              เปิด Dashboard
             </Link>
           </nav>
 
@@ -141,29 +149,29 @@ export default function LandingPage() {
         <SocialPlatformShowcase />
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+          <a
+            href="#try-scan"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-105 sm:w-auto"
+          >
+            ทดลองสแกนหาคนซื้อฟรี (3 ครั้ง)
+            <ArrowRight className="h-4 w-4" />
+          </a>
+
           <Link
             href="/login"
             className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl border border-emerald-200 bg-white px-6 py-3.5 text-base font-semibold text-slate-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 sm:w-auto"
           >
             <LineLogo className="h-6 w-6 shrink-0" />
-            สมัครด้วย LINE เริ่มใช้งานฟรี
-          </Link>
-
-          <Link
-            href="/dashboard"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-105 sm:w-auto"
-          >
-            เข้าสู่ห้องทำงานทีม AI
-            <ArrowRight className="h-4 w-4" />
+            สมัครสมาชิกด้วย LINE
           </Link>
         </div>
 
         <p className="mt-4 text-sm font-medium text-teal-600">
-          ✦ ตั้งค่าสินค้าครั้งเดียว ทีม AI ช่วยหาลูกค้าและปั้นยอดขายซ้ำทุกวัน
+          ใช้ได้ทั้งบุคคลทั่วไปอยากปล่อยของมือสอง (฿199) และร้านค้าออนไลน์ที่มีเพจจริงจัง
         </p>
 
         {/* Social proof bar */}
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-500">
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-500">
           <div className="flex -space-x-2">
             {["ก", "น", "พ", "ม", "อ"].map((ch, idx) => (
               <div
@@ -180,9 +188,12 @@ export default function LandingPage() {
               <Star key={i} className="h-4 w-4 fill-current" />
             ))}
           </div>
-          <span>ออกแบบเพื่อแบรนด์ไทย คลินิก ร้านค้าออนไลน์ และเอเจนซี่</span>
+          <span>รองรับทั้งคนขายแบรนด์เนม/รถมือสอง ร้านค้าออนไลน์ คลินิก และเอเจนซี่</span>
         </div>
       </section>
+
+      {/* Interactive 1-Feature Free Member Live Scan Playground */}
+      <FreeLiveScanPlayground />
 
       {/* Connected Workflow Feature Blocks (Bazzly UI Mockup Architecture) */}
       <section id="squad" className="bg-white/65 py-20 backdrop-blur-[1px] md:py-28">
@@ -409,18 +420,41 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-4">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-bold tracking-widest text-sky-600 uppercase">
-              PRICING & CREDITS
+              SIMPLE PRICING FOR EVERYONE
             </p>
             <h2 className="mt-2 text-3xl leading-[1.3] font-bold text-slate-900 md:text-5xl">
-              คุ้มกว่าจ้างแอดมิน{" "}
-              <span className="primary-text-gradient">เริ่มเติบโตวันนี้</span>
+              เริ่มต้นเบาๆ ได้ทุกคน{" "}
+              <span className="primary-text-gradient">คุ้มตั้งแต่ชิ้นแรกที่ขายออก</span>
             </h2>
             <p className="font-body mt-4 text-lg text-slate-500">
-              เลือกแพ็กเกจรายเดือนตามขนาดธุรกิจ เติมเครดิตทำคลิปเพิ่มผ่าน QR PromptPay ได้ตลอดเมื่อต้องการ
+              แยกชัดเจนระหว่างตั๋ว 30 วันไม่ผูกมัดสำหรับคนปล่อยของส่วนตัว และแพ็กเกจเต็มสูบสำหรับร้านค้าที่มีเพจจริงจัง
             </p>
           </div>
 
-          <div className="mt-14 grid gap-6 lg:grid-cols-3">
+          {/* Free Member Trial Strip */}
+          <div className="mx-auto mt-10 flex max-w-4xl flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-5 sm:flex-row sm:items-center">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                  ฿0 · สำหรับสมาชิกใหม่
+                </span>
+                <span className="text-sm font-bold text-slate-900">
+                  {FREE_TRIAL_PLAN.nameTh}
+                </span>
+              </div>
+              <p className="font-body mt-1 text-xs text-slate-600">
+                กดสแกนหาคนซื้อสดบนหน้าเว็บได้ฟรี 3 ครั้ง (เปิดดูโพสต์จริงพร้อมข้อความร่าง AI 2 รายการแรก/ครั้ง ไม่ต้องผูกบัตร)
+              </p>
+            </div>
+            <a
+              href="#try-scan"
+              className="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              ขึ้นไปลองสแกนฟรีด้านบน ↑
+            </a>
+          </div>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-3">
             {plans.map((plan) => (
               <div
                 key={plan.tier}
@@ -433,12 +467,16 @@ export default function LandingPage() {
                 {plan.popular && (
                   <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
                     <Crown className="h-3.5 w-3.5" />
-                    ขายดีที่สุด
+                    ขายดีที่สุดสำหรับร้านค้า
                   </span>
                 )}
 
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">
+                  <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                    {plan.segmentBadgeTh}
+                  </span>
+
+                  <h3 className="mt-3 text-xl font-bold text-slate-900">
                     {plan.nameTh}
                   </h3>
                   <p className="font-body mt-1.5 text-sm text-slate-500">
@@ -447,14 +485,17 @@ export default function LandingPage() {
 
                   <div className="mt-6 flex items-baseline gap-1.5">
                     <span className="text-4xl font-extrabold tracking-tight text-slate-900">
-                      ฿{plan.priceThbMonthly.toLocaleString()}
+                      ฿{plan.priceThb.toLocaleString()}
                     </span>
                     <span className="text-sm font-medium text-slate-500">
-                      / เดือน
+                      {plan.periodLabelTh}
                     </span>
                   </div>
+                  <p className="mt-1 text-xs font-semibold text-teal-700">
+                    {plan.billingSubnoteTh}
+                  </p>
 
-                  <ul className="mt-6 space-y-3 border-t border-slate-100 pt-6 text-sm text-slate-700">
+                  <ul className="mt-5 space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700">
                     {plan.featuresTh.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
                         <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
@@ -471,10 +512,12 @@ export default function LandingPage() {
                   className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold transition ${
                     plan.popular
                       ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/20 hover:brightness-105"
-                      : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100"
+                      : plan.billingMode === "one_time_30d"
+                        ? "bg-slate-900 text-white hover:bg-slate-800"
+                        : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100"
                   }`}
                 >
-                  เลือกแพ็กเกจนี้
+                  {plan.ctaLabelTh}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>

@@ -4,9 +4,11 @@ import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMasco
 import { LineLogo } from "@/components/SocialLogos";
 import { ArrowRight, CheckCircle2, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -77,25 +79,41 @@ export default function LoginPage() {
           เข้าสู่ระบบนักสืบการตลาด AI
         </h1>
         <p className="font-body mt-1.5 text-sm text-slate-500">
-          เชื่อมต่อ LINE เพื่อรับแจ้งเตือนลูกค้าพร้อมซื้อแบบเรียลไทม์ และยืนยันเบอร์มือถือรับฟรี 1 เครดิตคลิป AI
+          สมัครสมาชิกฟรีด้วย LINE รับสิทธิ์ทดลองสแกนหาคนซื้อสดบนหน้าเว็บฟรี 3 ครั้ง และเชื่อมต่อแจ้งเตือนลูกค้าพร้อมซื้อแบบเรียลไทม์
         </p>
 
         <div className="mt-6 space-y-3">
-          <Link
-            href="/dashboard"
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#06C755] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105"
+          <button
+            type="button"
+            onClick={async () => {
+              await fetch("/api/member/session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ provider: "line", name: "สมาชิก LINE" }),
+              });
+              router.push("/#try-scan");
+            }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-[#06C755] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105"
           >
             <LineLogo className="h-5 w-5 shrink-0 rounded-md ring-1 ring-white/40" />
-            เข้าสู่ระบบด้วย LINE (ผูกแจ้งเตือน OA อัตโนมัติ)
+            เข้าสู่ระบบด้วย LINE (รับสิทธิ์สแกนฟรี 3 ครั้ง)
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </button>
 
-          <Link
-            href="/dashboard"
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          <button
+            type="button"
+            onClick={async () => {
+              await fetch("/api/member/session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ provider: "google", name: "สมาชิก Google" }),
+              });
+              router.push("/#try-scan");
+            }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             ดำเนินการต่อด้วยบัญชี Google
-          </Link>
+          </button>
         </div>
 
         {/* Step 2: Thai Phone OTP Verification Guard */}

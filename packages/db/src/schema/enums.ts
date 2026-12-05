@@ -2,6 +2,7 @@ import { pgEnum } from "drizzle-orm/pg-core";
 
 export const planTierEnum = pgEnum("plan_tier", [
   "free_trial",
+  "personal",
   "starter",
   "pro",
   "agency",

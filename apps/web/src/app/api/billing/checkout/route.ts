@@ -9,11 +9,11 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       kind: "subscription" | "topup";
       workspaceId?: string;
-      tier?: "starter" | "pro" | "agency";
+      tier?: "personal" | "pro" | "agency";
       packId?: "pack_10" | "pack_30";
     };
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3005";
     const workspaceId =
       body.workspaceId ?? "00000000-0000-0000-0000-000000000000";
 
