@@ -1,3 +1,4 @@
+import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
 import {
   ArrowRight,
   BellRing,
@@ -44,13 +45,18 @@ export default function DashboardOverviewPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-            ห้องบัญชาการทีมการตลาด AI (SellSquad)
-          </h1>
-          <p className="font-body mt-1 text-sm text-slate-500">
-            ติดตามผลงานนักสืบโซเชียล แอดมินป้ายยา และสตูดิโอสร้างคลิปโฆษณาของธุรกิจคุณในหน้าเดียว
-          </p>
+        <div className="flex items-center gap-3.5">
+          <div className="animate-mascot-float hidden sm:block">
+            <CuteDetectiveSvg className="h-16 w-16 shrink-0" />
+          </div>
+          <div>
+            <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
+              ห้องบัญชาการ Social Detective
+            </h1>
+            <p className="font-body mt-1 text-sm text-slate-500">
+              ติดตามผลงานน้องนักสืบโซเชียล AI แอดมินป้ายยา และระบบปิดการขายของธุรกิจคุณในหน้าเดียว
+            </p>
+          </div>
         </div>
         <Link
           href="/dashboard/campaigns/new"

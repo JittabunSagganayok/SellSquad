@@ -1,3 +1,4 @@
+import { DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import {
   Coins,
   CreditCard,
@@ -6,7 +7,6 @@ import {
   LayoutDashboard,
   Puzzle,
   Video,
-  Zap,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -39,15 +39,15 @@ export default function DashboardLayout({
       <aside className="hidden w-68 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white p-5 lg:flex">
         <div>
           <Link href="/" className="flex items-center gap-2.5 px-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-sm">
-              <Zap className="h-5 w-5 fill-current" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 shadow-sm">
+              <DetectiveLogoIcon className="h-7 w-7" />
             </span>
             <div>
               <p className="text-lg leading-none font-bold text-slate-900">
-                SellSquad
+                Social Detective
               </p>
               <p className="mt-1 text-[11px] font-medium text-slate-400">
-                AI Marketing Command Center
+                AI Lead &amp; Sales Detective
               </p>
             </div>
           </Link>

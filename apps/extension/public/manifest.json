@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "SellSquad — แอดมิน AI ช่วยป้ายยาโซเชียล",
+  "name": "Social Detective — นักสืบ & แอดมิน AI ช่วยป้ายยาโซเชียล",
   "version": "0.1.0",
-  "description": "กด 1 คลิกให้ทีมการตลาด AI อ่านโพสต์และร่างคำตอบภาษาไทยธรรมชาติวางลงคอมเมนต์อย่างปลอดภัย ไม่เสี่ยงโดนแบน",
+  "description": "กด 1 คลิกให้นักสืบ AI อ่านโพสต์และร่างคำตอบภาษาไทยธรรมชาติวางลงคอมเมนต์อย่างปลอดภัย ไม่เสี่ยงโดนแบน",
   "permissions": ["storage", "activeTab", "clipboardWrite"],
   "host_permissions": [
     "http://localhost:3000/*",
@@ -15,7 +15,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "SellSquad AI Copilot",
+    "default_title": "Social Detective AI Copilot",
     "default_popup": "popup.html"
   },
   "content_scripts": [

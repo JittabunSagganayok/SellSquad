@@ -90,7 +90,7 @@ export function FbRadarToLineMockup() {
           <div className="flex items-center justify-between bg-[#06C755] px-4 py-2 text-white">
             <span className="inline-flex items-center gap-2 text-xs font-bold">
               <LineLogo className="h-5 w-5 shrink-0 rounded-md ring-1 ring-white/40" />
-              LINE OA · SellSquad แจ้งเตือนลูกค้าพร้อมซื้อ
+              LINE OA · Social Detective แจ้งเตือนลูกค้าพร้อมซื้อ
             </span>
             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold">
               โอกาสซื้อ 95%
@@ -160,7 +160,7 @@ export function FbCommentThreadMockup() {
                         Ploy S.
                       </p>
                       <span className="rounded-md bg-gradient-to-r from-sky-500 to-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        ⚡ SellSquad AI
+                        🕵️ Social Detective AI
                       </span>
                     </div>
                     <p className="font-body mt-1 text-[13px] leading-relaxed text-[#050505]">

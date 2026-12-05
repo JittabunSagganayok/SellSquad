@@ -1,4 +1,10 @@
 import {
+  CuteDetectiveSvg,
+  DetectiveFloatingCompanion,
+  DetectiveHeroMascot,
+  DetectiveLogoIcon,
+} from "@/components/DetectiveMascot";
+import {
   FbAutoInboxMessengerMockup,
   FbCommentThreadMockup,
   FbRadarToLineMockup,
@@ -17,7 +23,6 @@ import {
   Sparkles,
   Star,
   Video,
-  Zap,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -37,11 +42,11 @@ export default function LandingPage() {
       <div className="sticky top-4 z-50 px-4">
         <header className="mx-auto flex h-16 max-w-[1100px] items-center justify-between rounded-2xl border border-slate-200/70 bg-white/92 px-5 shadow-sm backdrop-blur-md">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/25">
-              <Zap className="h-5 w-5 fill-current" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 shadow-md shadow-sky-500/20">
+              <DetectiveLogoIcon className="h-7 w-7" />
             </span>
             <span className="text-xl font-bold tracking-tight text-slate-900">
-              SellSquad
+              Social Detective
             </span>
           </Link>
 
@@ -82,20 +87,23 @@ export default function LandingPage() {
       </div>
 
       {/* Centered High-Impact Thai Hero */}
-      <section className="relative mx-auto max-w-5xl px-4 pt-16 pb-20 text-center md:pt-24 md:pb-28">
+      <section className="relative mx-auto max-w-5xl px-4 pt-12 pb-20 text-center md:pt-16 md:pb-28">
         {/* Soft ambient aurora glow behind Hero */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-gradient-to-r from-sky-200/35 via-indigo-200/25 to-orange-200/30 blur-3xl"
+          className="pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-gradient-to-r from-amber-200/35 via-sky-200/35 to-indigo-200/30 blur-3xl"
         />
 
-        <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-white/90 px-4 py-1.5 text-xs font-semibold text-sky-700 shadow-xs backdrop-blur-xs">
+        {/* Animated Cute Detective Mascot Showcase */}
+        <DetectiveHeroMascot />
+
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-white/90 px-4 py-1.5 text-xs font-semibold text-sky-700 shadow-xs backdrop-blur-xs">
           <Sparkles className="h-3.5 w-3.5 text-sky-500" />
-          ทีมการตลาดและปิดการขาย AI ประจำธุรกิจคุณ · ทำงาน 24 ชั่วโมง
+          นักสืบการตลาดและปิดการขาย AI ประจำธุรกิจคุณ · ทำงาน 24 ชั่วโมง
         </div>
 
         <h1 className="mx-auto max-w-4xl text-4xl leading-[1.35] font-bold tracking-tight text-slate-900 sm:text-5xl md:text-6xl md:leading-[1.32]">
-          ดึงลูกค้าพร้อมซื้อจาก{" "}
+          ส่องหาลูกค้าพร้อมซื้อจาก{" "}
           <span className="relative inline-block whitespace-nowrap">
             <span className="hot-text-gradient font-extrabold">
               Social Media
@@ -129,10 +137,10 @@ export default function LandingPage() {
 
         <p className="font-body mx-auto mt-7 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
           ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ไม่ต้องจ้างทีมการตลาดเดือนละหลายหมื่น
-          ให้ <strong className="font-semibold text-slate-800">SellSquad</strong>{" "}
-          ช่วยส่องหาโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
+          ให้น้องนักสืบ <strong className="font-semibold text-slate-800">Social Detective</strong>{" "}
+          ช่วยดมกลิ่นโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
           <strong className="font-semibold text-slate-800"> ส่ง Inbox Auto ทักปิดการขาย 24 ชม.</strong>{" "}
-          และสร้างคลิปรีวิวสินค้า AI พร้อมยิงแอดในที่เดียว
+          ในเว็บเดียว
         </p>
 
         {/* Authentic Social Media Platform Logos Showcase */}
@@ -380,19 +388,22 @@ export default function LandingPage() {
 
       {/* High-Contrast Deep Navy Banner (Bazzly Mid-Page Style) */}
       <section className="px-4 py-8">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-[#0f2847] to-slate-950 px-6 py-16 text-center text-white shadow-2xl md:px-14 md:py-20">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-[#0f2847] to-slate-950 px-6 py-14 text-center text-white shadow-2xl md:px-14 md:py-18">
+          <div className="mx-auto mb-3 flex justify-center animate-mascot-float">
+            <CuteDetectiveSvg excited className="h-28 w-28" />
+          </div>
           <h2 className="mx-auto max-w-3xl text-3xl leading-[1.32] font-bold md:text-5xl">
-            ให้ SellSquad ทำงานหนักหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
+            ให้น้องนักสืบ Social Detective ลุยงานหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
           </h2>
           <p className="font-body mx-auto mt-4 max-w-xl text-base text-sky-100/80 md:text-lg">
-            ทดลองใช้งานได้ทันที ผูก LINE Login ยืนยันเบอร์มือถือ รับเครดิตสร้างคลิปรีวิวสินค้าฟรี 1 คลิป
+            ทดลองใช้งานได้ทันที ผูก LINE Login เพื่อรับแจ้งเตือนโพสต์ลูกค้าพร้อมซื้อเข้ามือถือแบบเรียลไทม์
           </p>
           <div className="mt-8">
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 px-8 py-4 text-base font-bold text-white shadow-xl shadow-sky-500/25 transition hover:brightness-110"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-sky-400 to-indigo-500 px-8 py-4 text-base font-bold text-slate-950 shadow-xl shadow-sky-500/25 transition hover:brightness-110"
             >
-              เริ่มสร้างทีมการตลาด AI ฟรีตอนนี้
+              ส่งนักสืบ AI ออกหาลูกค้าฟรีตอนนี้
               <ArrowRight className="h-5 w-5" />
             </Link>
           </div>
@@ -543,16 +554,19 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200/70 bg-white py-12">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white">
-              <Zap className="h-4 w-4 fill-current" />
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-slate-900 to-indigo-950">
+              <DetectiveLogoIcon className="h-6 w-6" />
             </span>
-            <span className="font-bold text-slate-900">SellSquad</span>
-            <span>— ทีมการตลาด AI ประจำธุรกิจไทย</span>
+            <span className="font-bold text-slate-900">Social Detective</span>
+            <span>— นักสืบการตลาด AI ประจำธุรกิจไทย</span>
           </div>
-          <p>© 2026 SellSquad. All rights reserved.</p>
+          <p>© 2026 Social Detective. All rights reserved.</p>
         </div>
       </footer>
+
+      {/* Cute Floating Detective Helper Pill */}
+      <DetectiveFloatingCompanion />
     </div>
   );
 }

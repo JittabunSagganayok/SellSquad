@@ -28,9 +28,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "SellSquad — ทีมการตลาดและเพิ่มยอดขาย AI ประจำธุรกิจคุณ 24 ชม.",
+  title: "Social Detective — นักสืบ AI ส่องหาลูกค้าพร้อมซื้อและปิดการขาย 24 ชม.",
   description:
-    "เรดาร์หาลูกค้าพร้อมซื้อบน Social Media แจ้งเตือนเข้า LINE ทันที ส่ง Inbox Auto ปิดการขาย 24 ชม. และสร้างคลิปรีวิวสินค้า AI สไตล์ UGC",
+    "Social Detective นักสืบโซเชียล AI กวาดโพสต์คนหาซื้อสินค้า แจ้งเตือนเข้า LINE ทันที ส่ง Inbox Auto ปิดการขาย 24 ชม. และสร้างคลิปรีวิวสินค้า AI",
 };
 
 export default function RootLayout({

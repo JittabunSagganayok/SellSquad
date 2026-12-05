@@ -1,7 +1,8 @@
 "use client";
 
+import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import { LineLogo } from "@/components/SocialLogos";
-import { ArrowRight, CheckCircle2, Phone, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -58,15 +59,22 @@ export default function LoginPage() {
   return (
     <div className="bg-bazzly-grid flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl shadow-slate-200/50">
-        <Link href="/" className="inline-flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white">
-            <Zap className="h-5 w-5 fill-current" />
-          </span>
-          <span className="text-xl font-bold text-slate-900">SellSquad</span>
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 shadow-sm">
+              <DetectiveLogoIcon className="h-7 w-7" />
+            </span>
+            <span className="text-xl font-bold text-slate-900">
+              Social Detective
+            </span>
+          </Link>
+          <div className="animate-mascot-float">
+            <CuteDetectiveSvg className="h-16 w-16" />
+          </div>
+        </div>
 
-        <h1 className="mt-6 text-2xl leading-[1.32] font-bold text-slate-900">
-          เข้าสู่ระบบทีมการตลาด AI
+        <h1 className="mt-4 text-2xl leading-[1.32] font-bold text-slate-900">
+          เข้าสู่ระบบนักสืบการตลาด AI
         </h1>
         <p className="font-body mt-1.5 text-sm text-slate-500">
           เชื่อมต่อ LINE เพื่อรับแจ้งเตือนลูกค้าพร้อมซื้อแบบเรียลไทม์ และยืนยันเบอร์มือถือรับฟรี 1 เครดิตคลิป AI
