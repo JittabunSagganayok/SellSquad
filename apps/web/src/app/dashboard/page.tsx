@@ -51,7 +51,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-              ห้องบัญชาการ Social Detective
+              ห้องบัญชาการ SellScout
             </h1>
             <p className="font-body mt-1 text-sm text-slate-500">
               ติดตามผลงานน้องนักสืบโซเชียล AI แอดมินป้ายยา และระบบปิดการขายของธุรกิจคุณในหน้าเดียว

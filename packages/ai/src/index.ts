@@ -119,7 +119,7 @@ export async function scoreSocialPostAndDraftReplies(
   const { object } = await generateObject({
     model: google("gemini-2.5-flash"),
     schema: LeadScoringResultSchema,
-    prompt: `คุณคือหัวหน้าทีมการตลาด AI ของ SellSquad เชี่ยวชาญการวิเคราะห์ Buying Intent ของคนไทยบนโซเชียลและการเขียนคอมเมนต์ป้ายยาแบบเนียนเป็นธรรมชาติ ไม่ดูเป็นบอทขายตรง
+    prompt: `คุณคือหัวหน้าทีมนักสืบการตลาด AI ของ SellScout เชี่ยวชาญการวิเคราะห์ Buying Intent ของคนไทยบนโซเชียลและการเขียนคอมเมนต์ป้ายยาแบบเนียนเป็นธรรมชาติ ไม่ดูเป็นบอทขายตรง
 
 ข้อมูลสินค้าของลูกค้า:
 - ชื่อสินค้า/แบรนด์: ${campaign.productName} (${campaign.category})

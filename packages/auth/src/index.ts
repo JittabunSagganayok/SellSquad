@@ -142,8 +142,8 @@ export async function sendThaiPhoneOtp(params: {
       },
       body: new URLSearchParams({
         msisdn: `0${phoneE164.slice(3)}`,
-        message: `[SellSquad] รหัสยืนยัน OTP ของคุณคือ ${otpCode} (หมดอายุใน 5 นาที)`,
-        sender: process.env.THAIBULKSMS_SENDER ?? "SellSquad",
+        message: `[SellScout] รหัสยืนยัน OTP ของคุณคือ ${otpCode} (หมดอายุใน 5 นาที)`,
+        sender: process.env.THAIBULKSMS_SENDER ?? "SellScout",
       }),
     });
     return { phoneE164 };

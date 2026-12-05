@@ -33,7 +33,7 @@ export async function pushLineHotLeadFlexAlert(
       messages: [
         {
           type: "flex",
-          altText: `🔥 SellSquad พบลูกค้าพร้อมซื้อ (${payload.intentScore}%) สำหรับ ${payload.productName}`,
+          altText: `🔥 SellScout พบลูกค้าพร้อมซื้อ (${payload.intentScore}%) สำหรับ ${payload.productName}`,
           contents: {
             type: "bubble",
             body: {

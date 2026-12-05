@@ -49,7 +49,7 @@ export async function createPromptPayTopupCheckout(params: {
           currency: "thb",
           unit_amount: pack.priceThb * 100,
           product_data: {
-            name: `SellSquad — ${pack.nameTh}`,
+            name: `SellScout — ${pack.nameTh}`,
             description: `เติมเครดิตสร้างคลิปรีวิวสินค้า AI จำนวน ${pack.credits} เครดิต (เครดิตไม่มีวันหมดอายุ)`,
           },
         },
@@ -97,7 +97,7 @@ export async function createPlanSubscriptionCheckout(params: {
           recurring: { interval: "month" },
           unit_amount: plan.priceThbMonthly * 100,
           product_data: {
-            name: `SellSquad — แพ็กเกจ ${plan.nameTh}`,
+            name: `SellScout — แพ็กเกจ ${plan.nameTh}`,
             description: `${plan.taglineTh} (พร้อมเครดิตคลิป AI ${plan.includedMonthlyCredits} เครดิต/เดือน)`,
           },
         },

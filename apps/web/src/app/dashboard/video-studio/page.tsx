@@ -227,7 +227,7 @@ export default function VideoStudioPage() {
           </div>
 
           <div className="rounded-xl bg-white/5 p-3 text-[11px] text-slate-300">
-            หมายเหตุ: บัญชีทดลองฟรี (Free Trial 1 เครดิต) จะมีลายน้ำ Social Detective มุมล่าง ส่วนแพ็กเกจรายเดือนและเครดิตเติมเงินไม่มีลายน้ำ 100%
+            หมายเหตุ: บัญชีทดลองฟรี (Free Trial 1 เครดิต) จะมีลายน้ำ SellScout มุมล่าง ส่วนแพ็กเกจรายเดือนและเครดิตเติมเงินไม่มีลายน้ำ 100%
           </div>
         </div>
       </div>

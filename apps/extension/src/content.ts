@@ -51,7 +51,7 @@ function mountSellSquadCopilotWidget() {
       }
     </style>
     <div class="ssq-toast" id="ssqToast"></div>
-    <button class="ssq-fab" id="ssqBtn" type="button">⚡ SellSquad ช่วยตอบโพสต์นี้</button>
+    <button class="ssq-fab" id="ssqBtn" type="button">🕵️ SellScout ช่วยตอบโพสต์นี้</button>
   `;
 
   shadow.appendChild(wrapper);
@@ -78,9 +78,9 @@ function mountSellSquadCopilotWidget() {
     chrome.runtime.sendMessage(
       { type: "SELLSQUAD_DRAFT_REPLY", postText },
       (res?: { ok?: boolean; replyText?: string; error?: string }) => {
-        btn.textContent = "⚡ SellSquad ช่วยตอบโพสต์นี้";
+        btn.textContent = "🕵️ SellScout ช่วยตอบโพสต์นี้";
         if (!res?.ok || !res.replyText) {
-          showToast(res?.error ?? "กรุณาเปิดเซิร์ฟเวอร์ SellSquad ก่อนใช้งาน");
+          showToast(res?.error ?? "กรุณาเปิดเซิร์ฟเวอร์ SellScout ก่อนใช้งาน");
           return;
         }
 

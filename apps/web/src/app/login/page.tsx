@@ -65,7 +65,7 @@ export default function LoginPage() {
               <DetectiveLogoIcon className="h-7 w-7" />
             </span>
             <span className="text-xl font-bold text-slate-900">
-              Social Detective
+              SellScout
             </span>
           </Link>
           <div className="animate-mascot-float">

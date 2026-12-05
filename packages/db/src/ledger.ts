@@ -96,7 +96,7 @@ export async function grantTrialCreditsIfEligible(
       reason: "trial_grant",
       referenceId: `trial:${params.workspaceId}`,
       balanceAfter,
-      note: "เครดิตทดลองสร้างคลิปรีวิวฟรี 1 คลิป (ติดลายน้ำ SellSquad)",
+      note: "เครดิตทดลองสร้างคลิปรีวิวฟรี 1 คลิป (ติดลายน้ำ SellScout)",
     });
 
     return { balanceAfter };

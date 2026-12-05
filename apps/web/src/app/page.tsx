@@ -46,7 +46,7 @@ export default function LandingPage() {
               <DetectiveLogoIcon className="h-7 w-7" />
             </span>
             <span className="text-xl font-bold tracking-tight text-slate-900">
-              Social Detective
+              SellScout
             </span>
           </Link>
 
@@ -137,8 +137,8 @@ export default function LandingPage() {
 
         <p className="font-body mx-auto mt-7 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
           ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ไม่ต้องจ้างทีมการตลาดเดือนละหลายหมื่น
-          ให้น้องนักสืบ <strong className="font-semibold text-slate-800">Social Detective</strong>{" "}
-          ช่วยดมกลิ่นโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
+          ให้น้องนักสืบ <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
+          ช่วยส่องหาโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
           <strong className="font-semibold text-slate-800"> ส่ง Inbox Auto ทักปิดการขาย 24 ชม.</strong>{" "}
           ในเว็บเดียว
         </p>
@@ -393,7 +393,7 @@ export default function LandingPage() {
             <CuteDetectiveSvg excited className="h-28 w-28" />
           </div>
           <h2 className="mx-auto max-w-3xl text-3xl leading-[1.32] font-bold md:text-5xl">
-            ให้น้องนักสืบ Social Detective ลุยงานหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
+            ให้น้องนักสืบ SellScout ลุยงานหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
           </h2>
           <p className="font-body mx-auto mt-4 max-w-xl text-base text-sky-100/80 md:text-lg">
             ทดลองใช้งานได้ทันที ผูก LINE Login เพื่อรับแจ้งเตือนโพสต์ลูกค้าพร้อมซื้อเข้ามือถือแบบเรียลไทม์
@@ -558,10 +558,10 @@ export default function LandingPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-slate-900 to-indigo-950">
               <DetectiveLogoIcon className="h-6 w-6" />
             </span>
-            <span className="font-bold text-slate-900">Social Detective</span>
-            <span>— นักสืบการตลาด AI ประจำธุรกิจไทย</span>
+            <span className="font-bold text-slate-900">SellScout</span>
+            <span>— นักสืบโซเชียล AI ประจำธุรกิจไทย</span>
           </div>
-          <p>© 2026 Social Detective. All rights reserved.</p>
+          <p>© 2026 SellScout. All rights reserved.</p>
         </div>
       </footer>
 

@@ -44,10 +44,10 @@ export default function DashboardLayout({
             </span>
             <div>
               <p className="text-lg leading-none font-bold text-slate-900">
-                Social Detective
+                SellScout
               </p>
               <p className="mt-1 text-[11px] font-medium text-slate-400">
-                AI Lead &amp; Sales Detective
+                AI Lead &amp; Sales Scout
               </p>
             </div>
           </Link>

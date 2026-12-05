@@ -99,7 +99,7 @@ export function CuteDetectiveSvg({
       viewBox="0 0 220 220"
       fill="none"
       role="img"
-      aria-label="Mascot นักสืบ Social Detective"
+      aria-label="Mascot นักสืบ SellScout"
       className={className}
     >
       <defs>
@@ -418,7 +418,7 @@ export function DetectiveHeroMascot() {
           setExcited(true);
           setClueIndex((prev) => (prev + 1) % DETECTIVE_CLUES.length);
         }}
-        title="คลิกทักทายน้องนักสืบ Social Detective!"
+        title="คลิกทักทายน้องสเกาต์ SellScout!"
         className="group relative cursor-pointer focus:outline-none"
       >
         <div className="animate-mascot-float transition-transform duration-300 group-hover:scale-105">
@@ -428,7 +428,7 @@ export function DetectiveHeroMascot() {
         {/* Floating Mini Badge */}
         <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white/95 px-3 py-0.5 text-[11px] font-bold text-amber-800 shadow-sm whitespace-nowrap">
           <Sparkles className="h-3 w-3 text-amber-500" />
-          น้องโฮล์ม AI · นักสืบหาลูกค้า 24 ชม.
+          น้องสเกาต์ AI · นักสืบหาลูกค้า 24 ชม.
         </span>
       </button>
     </div>
@@ -455,7 +455,7 @@ export function DetectiveFloatingCompanion() {
         <div className="text-left">
           <p className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            Social Detective กำลังส่องโพสต์
+            SellScout กำลังส่องโพสต์
           </p>
           <p className="text-[11px] font-medium text-sky-600 group-hover:underline">
             เปิดดูถาดลูกค้าพร้อมซื้อ →
