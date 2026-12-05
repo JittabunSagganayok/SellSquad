@@ -1,0 +1,225 @@
+import {
+  getDb,
+  grantCreditsFromBilling,
+  subscriptions,
+  webhookEvents,
+  workspaces,
+} from "@sellsquad/db";
+import { eq } from "drizzle-orm";
+import Stripe from "stripe";
+import {
+  CREDIT_TOPUP_PACKS,
+  type CreditTopupPack,
+  SELLSQUAD_PLANS,
+  type SellSquadPlanSpec,
+} from "./plans";
+
+export * from "./plans";
+
+export function getStripeClient(): Stripe {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) {
+    throw new Error("STRIPE_SECRET_KEY ยังไม่ได้ตั้งค่าในไฟล์ .env");
+  }
+  return new Stripe(key);
+}
+
+/**
+ * Creates a Stripe Thailand Checkout Session for one-time Credit Top-ups
+ * supporting instant Thai QR PromptPay + Credit/Debit Cards.
+ */
+export async function createPromptPayTopupCheckout(params: {
+  workspaceId: string;
+  customerEmail?: string;
+  packId: CreditTopupPack["id"];
+  successUrl: string;
+  cancelUrl: string;
+}): Promise<{ checkoutUrl: string }> {
+  const stripe = getStripeClient();
+  const pack = CREDIT_TOPUP_PACKS[params.packId];
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    payment_method_types: ["promptpay", "card"],
+    customer_email: params.customerEmail,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "thb",
+          unit_amount: pack.priceThb * 100,
+          product_data: {
+            name: `SellSquad — ${pack.nameTh}`,
+            description: `เติมเครดิตสร้างคลิปรีวิวสินค้า AI จำนวน ${pack.credits} เครดิต (เครดิตไม่มีวันหมดอายุ)`,
+          },
+        },
+      },
+    ],
+    metadata: {
+      checkoutKind: "credit_topup",
+      workspaceId: params.workspaceId,
+      packId: pack.id,
+      credits: String(pack.credits),
+    },
+    success_url: params.successUrl,
+    cancel_url: params.cancelUrl,
+  });
+
+  if (!session.url) {
+    throw new Error("ไม่สามารถสร้างลิงก์ชำระเงิน Stripe ได้");
+  }
+
+  return { checkoutUrl: session.url };
+}
+
+/**
+ * Creates a Stripe Thailand Monthly Subscription Checkout Session.
+ */
+export async function createPlanSubscriptionCheckout(params: {
+  workspaceId: string;
+  customerEmail?: string;
+  tier: SellSquadPlanSpec["tier"];
+  successUrl: string;
+  cancelUrl: string;
+}): Promise<{ checkoutUrl: string }> {
+  const stripe = getStripeClient();
+  const plan = SELLSQUAD_PLANS[params.tier];
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    payment_method_types: ["card"],
+    customer_email: params.customerEmail,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "thb",
+          recurring: { interval: "month" },
+          unit_amount: plan.priceThbMonthly * 100,
+          product_data: {
+            name: `SellSquad — แพ็กเกจ ${plan.nameTh}`,
+            description: `${plan.taglineTh} (พร้อมเครดิตคลิป AI ${plan.includedMonthlyCredits} เครดิต/เดือน)`,
+          },
+        },
+      },
+    ],
+    metadata: {
+      checkoutKind: "plan_subscription",
+      workspaceId: params.workspaceId,
+      tier: plan.tier,
+      includedCredits: String(plan.includedMonthlyCredits),
+    },
+    success_url: params.successUrl,
+    cancel_url: params.cancelUrl,
+  });
+
+  if (!session.url) {
+    throw new Error("ไม่สามารถสร้างลิงก์สมัครแพ็กเกจ Stripe ได้");
+  }
+
+  return { checkoutUrl: session.url };
+}
+
+/**
+ * Idempotent Stripe Thailand Webhook processor.
+ */
+export async function handleStripeWebhookPayload(
+  rawBody: string,
+  signature: string,
+): Promise<{ handled: boolean; eventType: string }> {
+  const stripe = getStripeClient();
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    throw new Error("STRIPE_WEBHOOK_SECRET ยังไม่ได้ตั้งค่า");
+  }
+
+  const event = stripe.webhooks.constructEvent(
+    rawBody,
+    signature,
+    webhookSecret,
+  );
+  const db = getDb();
+
+  const existing = await db
+    .select({ eventId: webhookEvents.eventId })
+    .from(webhookEvents)
+    .where(eq(webhookEvents.eventId, event.id))
+    .limit(1);
+
+  if (existing.length > 0) {
+    return { handled: false, eventType: event.type };
+  }
+
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const kind = session.metadata?.checkoutKind;
+    const workspaceId = session.metadata?.workspaceId;
+
+    if (workspaceId && kind === "credit_topup" && session.payment_status === "paid") {
+      const credits = Number(session.metadata?.credits ?? 0);
+      if (credits > 0) {
+        await grantCreditsFromBilling(db, {
+          workspaceId,
+          stripeEventId: event.id,
+          credits,
+          reason: "topup_purchase",
+          note: `เติมเครดิตผ่าน Stripe PromptPay/Card (+${credits} เครดิต)`,
+        });
+      }
+    }
+
+    if (workspaceId && kind === "plan_subscription") {
+      const tier = (session.metadata?.tier ?? "starter") as
+        | "starter"
+        | "pro"
+        | "agency";
+      const includedCredits = Number(session.metadata?.includedCredits ?? 5);
+
+      await db
+        .update(workspaces)
+        .set({ planTier: tier, updatedAt: new Date() })
+        .where(eq(workspaces.id, workspaceId));
+
+      if (typeof session.customer === "string") {
+        await db
+          .insert(subscriptions)
+          .values({
+            workspaceId,
+            stripeCustomerId: session.customer,
+            stripeSubscriptionId:
+              typeof session.subscription === "string"
+                ? session.subscription
+                : null,
+            status: "active",
+          })
+          .onConflictDoUpdate({
+            target: subscriptions.workspaceId,
+            set: {
+              stripeCustomerId: session.customer,
+              stripeSubscriptionId:
+                typeof session.subscription === "string"
+                  ? session.subscription
+                  : null,
+              status: "active",
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      await grantCreditsFromBilling(db, {
+        workspaceId,
+        stripeEventId: event.id,
+        credits: includedCredits,
+        reason: "plan_monthly_grant",
+        note: `เครดิตรายเดือนแพ็กเกจ ${SELLSQUAD_PLANS[tier].nameTh}`,
+      });
+    }
+  }
+
+  await db.insert(webhookEvents).values({
+    eventId: event.id,
+    provider: "stripe",
+  });
+
+  return { handled: true, eventType: event.type };
+}

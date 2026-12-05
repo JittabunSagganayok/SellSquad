@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SellSquad Copilot</title>
+    <style>
+      body {
+        width: 310px;
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        color: #0f172a;
+        background: #ffffff;
+      }
+      .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 8px 0 4px;
+      }
+      p {
+        font-size: 12px;
+        color: #64748b;
+        margin: 0 0 12px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      input, select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      button {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+        color: white;
+        font-weight: 700;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      #saved {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #059669;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <span class="badge">⚡ Zero Ban Risk</span>
+    <h1>SellSquad Copilot</h1>
+    <p>ตั้งค่าสินค้าและโทนคำตอบสำหรับปุ่มป้ายยาบนโซเชียล</p>
+
+    <label for="apiUrl">SellSquad Server URL</label>
+    <input id="apiUrl" value="http://localhost:3000" />
+
+    <label for="productName">ชื่อสินค้า / แบรนด์</label>
+    <input id="productName" placeholder="เช่น เซรั่ม ClearSkin" />
+
+    <label for="uspHighlights">จุดขายสั้นๆ</label>
+    <input id="uspHighlights" placeholder="อ่อนโยน ไม่มีน้ำหอม รอยสิวจางไว" />
+
+    <label for="tone">โทนคำตอบหลัก</label>
+    <select id="tone">
+      <option value="user_review">รีวิวผู้ใช้จริงป้ายยาเนียนๆ</option>
+      <option value="expert_guru">กูรูผู้เชี่ยวชาญแนะนำ</option>
+      <option value="polite_admin">แอดมินร้านสุภาพ</option>
+    </select>
+
+    <button id="saveBtn">บันทึกการตั้งค่า</button>
+    <div id="saved"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

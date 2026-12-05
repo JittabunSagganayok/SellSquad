@@ -1,0 +1,39 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Build outputs & cloned external reference repos
+.next
+out
+dist
+build
+.output
+.wxt
+.turbo
+references/
+
+# Secrets & Session Cookies (NEVER commit plain secrets or private decryption keys!)
+.env
+.env*.local
+.env.keys
+!.env.example
+!.env.encrypted
+*session*.json
+storageState*.json
+
+# Syncthing ignore / conflict artifacts (if used alongside Git)
+.stfolder
+.stversions
+*.sync-conflict-*
+
+# Logs, SpecStory local debug/stats & OS (keep .specstory/history/*.md tracked!)
+.specstory/debug/
+.specstory/statistics.json
+!.specstory/history/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+Thumbs.db
+.DS_Store
+*.tsbuildinfo

@@ -1,0 +1,35 @@
+{
+  "name": "sellsquad",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@sellsquad/web",
+    "dev:worker": "turbo run dev --filter=@sellsquad/worker",
+    "dev:ext": "turbo run dev --filter=@sellsquad/extension",
+    "test:radar": "pnpm --filter @sellsquad/worker test:radar",
+    "test:radar:live": "pnpm --filter @sellsquad/worker test:radar:live",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "db:generate": "turbo run db:generate --filter=@sellsquad/db",
+    "db:push": "turbo run db:push --filter=@sellsquad/db",
+    "db:studio": "turbo run db:studio --filter=@sellsquad/db",
+    "setup:machine": "node scripts/setup-machine.mjs",
+    "chat:export": "node scripts/export-specstory.mjs",
+    "sync:save": "node scripts/sync-save.mjs",
+    "sync:load": "node scripts/sync-load.mjs"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

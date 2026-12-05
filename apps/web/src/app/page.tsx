@@ -1,0 +1,558 @@
+import {
+  FbAutoInboxMessengerMockup,
+  FbCommentThreadMockup,
+  FbRadarToLineMockup,
+} from "@/components/FacebookMockups";
+import { ScrollReveal } from "@/components/ScrollReveal";
+import { LineLogo, SocialPlatformShowcase } from "@/components/SocialLogos";
+import { CREDIT_TOPUP_PACKS, SELLSQUAD_PLANS } from "@sellsquad/billing/plans";
+import {
+  ArrowRight,
+  Check,
+  Crown,
+  MessageSquareHeart,
+  Radar,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Video,
+  Zap,
+} from "lucide-react";
+import Link from "next/link";
+
+export default function LandingPage() {
+  const plans = Object.values(SELLSQUAD_PLANS);
+  const topups = Object.values(CREDIT_TOPUP_PACKS);
+
+  return (
+    <div className="relative isolate min-h-screen overflow-x-clip">
+      {/* Global architectural SVG grid backdrop (Bazzly style) */}
+      <div
+        aria-hidden="true"
+        className="bg-bazzly-grid-mask pointer-events-none fixed inset-0 -z-10"
+      />
+
+      {/* Sticky Floating Pill Navbar */}
+      <div className="sticky top-4 z-50 px-4">
+        <header className="mx-auto flex h-16 max-w-[1100px] items-center justify-between rounded-2xl border border-slate-200/70 bg-white/92 px-5 shadow-sm backdrop-blur-md">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/25">
+              <Zap className="h-5 w-5 fill-current" />
+            </span>
+            <span className="text-xl font-bold tracking-tight text-slate-900">
+              SellSquad
+            </span>
+          </Link>
+
+          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
+            <a href="#squad" className="transition hover:text-slate-900">
+              ทีม AI ทั้ง 4 ด้าน
+            </a>
+            <a href="#workflow" className="transition hover:text-slate-900">
+              วิธีทำงาน
+            </a>
+            <a href="#pricing" className="transition hover:text-slate-900">
+              แพ็กเกจ & เครดิต
+            </a>
+            <Link
+              href="/dashboard"
+              className="transition hover:text-sky-600 font-semibold"
+            >
+              ทดลองเปิด Dashboard
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/login"
+              className="hidden text-sm font-medium text-slate-700 hover:text-slate-900 sm:inline-block"
+            >
+              เข้าสู่ระบบ
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-sky-500/20 transition hover:brightness-105"
+            >
+              เริ่มใช้งานฟรี
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </header>
+      </div>
+
+      {/* Centered High-Impact Thai Hero */}
+      <section className="relative mx-auto max-w-5xl px-4 pt-16 pb-20 text-center md:pt-24 md:pb-28">
+        {/* Soft ambient aurora glow behind Hero */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-gradient-to-r from-sky-200/35 via-indigo-200/25 to-orange-200/30 blur-3xl"
+        />
+
+        <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-white/90 px-4 py-1.5 text-xs font-semibold text-sky-700 shadow-xs backdrop-blur-xs">
+          <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+          ทีมการตลาดและปิดการขาย AI ประจำธุรกิจคุณ · ทำงาน 24 ชั่วโมง
+        </div>
+
+        <h1 className="mx-auto max-w-4xl text-4xl leading-[1.35] font-bold tracking-tight text-slate-900 sm:text-5xl md:text-6xl md:leading-[1.32]">
+          ดึงลูกค้าพร้อมซื้อจาก{" "}
+          <span className="relative inline-block whitespace-nowrap">
+            <span className="hot-text-gradient font-extrabold">
+              Social Media
+            </span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 260 14"
+              fill="none"
+              className="pointer-events-none absolute -bottom-1.5 left-0 w-full"
+            >
+              <path
+                d="M4 10C62 2.5 198 2.5 256 9.5"
+                stroke="url(#heroBrush)"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <defs>
+                <linearGradient id="heroBrush" x1="0" y1="0" x2="260" y2="0">
+                  <stop offset="0%" stopColor="#F97316" />
+                  <stop offset="100%" stopColor="#EF4444" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <span className="mt-2 block">
+            <span className="primary-text-gradient whitespace-nowrap font-extrabold">
+              แบบอัตโนมัติ
+            </span>
+          </span>
+        </h1>
+
+        <p className="font-body mx-auto mt-7 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
+          ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ไม่ต้องจ้างทีมการตลาดเดือนละหลายหมื่น
+          ให้ <strong className="font-semibold text-slate-800">SellSquad</strong>{" "}
+          ช่วยส่องหาโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
+          <strong className="font-semibold text-slate-800"> ส่ง Inbox Auto ทักปิดการขาย 24 ชม.</strong>{" "}
+          และสร้างคลิปรีวิวสินค้า AI พร้อมยิงแอดในที่เดียว
+        </p>
+
+        {/* Authentic Social Media Platform Logos Showcase */}
+        <SocialPlatformShowcase />
+
+        <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+          <Link
+            href="/login"
+            className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl border border-emerald-200 bg-white px-6 py-3.5 text-base font-semibold text-slate-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 sm:w-auto"
+          >
+            <LineLogo className="h-6 w-6 shrink-0" />
+            สมัครด้วย LINE เริ่มใช้งานฟรี
+          </Link>
+
+          <Link
+            href="/dashboard"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-105 sm:w-auto"
+          >
+            เข้าสู่ห้องทำงานทีม AI
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <p className="mt-4 text-sm font-medium text-teal-600">
+          ✦ ตั้งค่าสินค้าครั้งเดียว ทีม AI ช่วยหาลูกค้าและปั้นยอดขายซ้ำทุกวัน
+        </p>
+
+        {/* Social proof bar */}
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-500">
+          <div className="flex -space-x-2">
+            {["ก", "น", "พ", "ม", "อ"].map((ch, idx) => (
+              <div
+                key={ch}
+                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-slate-100 to-slate-200 text-xs font-bold text-slate-700 shadow-xs"
+                style={{ zIndex: 10 - idx }}
+              >
+                {ch}
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-0.5 text-amber-400">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Star key={i} className="h-4 w-4 fill-current" />
+            ))}
+          </div>
+          <span>ออกแบบเพื่อแบรนด์ไทย คลินิก ร้านค้าออนไลน์ และเอเจนซี่</span>
+        </div>
+      </section>
+
+      {/* Connected Workflow Feature Blocks (Bazzly UI Mockup Architecture) */}
+      <section id="squad" className="bg-white/65 py-20 backdrop-blur-[1px] md:py-28">
+        <div className="mx-auto max-w-6xl px-4">
+          <ScrollReveal direction="up" className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold tracking-widest text-sky-600 uppercase">
+              YOUR 4-IN-1 AI MARKETING &amp; SALES SQUAD
+            </p>
+            <h2 className="mt-2 text-3xl leading-[1.3] font-bold tracking-tight text-slate-900 md:text-5xl md:leading-[1.26]">
+              เหมือนมีพนักงานการตลาดและทีมขายมือโปร{" "}
+              <span className="primary-text-gradient">4 ตำแหน่ง</span> ในเว็บเดียว
+            </h2>
+            <p className="font-body mt-4 text-lg text-slate-500">
+              แบ่งหน้าที่ชัดเจนตั้งแต่ต้นน้ำหาลูกค้า กลางน้ำป้ายยา ส่ง Inbox Auto ปิดการขาย ไปจนถึงทำคลิปโฆษณา
+            </p>
+          </ScrollReveal>
+
+          <div id="workflow" className="mt-20 space-y-24">
+            {/* Block 1: Social Radar -> LINE Flex Alert */}
+            <div className="grid items-center gap-12 lg:grid-cols-2">
+              <ScrollReveal direction="left">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-sky-50 px-3.5 py-1.5 text-xs font-bold text-sky-700">
+                  <Radar className="h-4 w-4" />
+                  พนักงานคนที่ 1 · นักสืบหาลูกค้าโซเชียล 24 ชม.
+                </div>
+                <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
+                  จับทุกโพสต์ที่คนกำลังถามหาสินค้าคุณ แล้วเด้งเข้า LINE ทันที
+                </h3>
+                <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
+                  ระบบกวาดโพสต์สาธารณะจาก Facebook, Pantip และ Reddit ตลอด 24 ชั่วโมง
+                  ตัดโพสต์แม่ค้าขายของทิ้งให้อัตโนมัติ แล้วคัดเฉพาะคนที่มีโอกาสซื้อจริงส่งตรงเข้า
+                  LINE Official Account ของคุณ
+                </p>
+                <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-500" />
+                    กรองโพสต์ขายของ/รับตัวแทนออกอัตโนมัติ ไม่เปลืองโควตา
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-500" />
+                    AI ให้คะแนนความอยากซื้อ (Intent Score 0–100%) รายโพสต์
+                  </li>
+                </ul>
+              </ScrollReveal>
+
+              {/* Authentic Facebook Group Post -> LINE OA Flex Alert */}
+              <ScrollReveal direction="right" delayMs={120}>
+                <FbRadarToLineMockup />
+              </ScrollReveal>
+            </div>
+
+            {/* Block 2: AI Natural Thai Comment Responder */}
+            <div className="grid items-center gap-12 lg:grid-cols-2">
+              <ScrollReveal direction="left" delayMs={120} className="order-2 lg:order-1">
+                <FbCommentThreadMockup />
+              </ScrollReveal>
+
+              <ScrollReveal direction="right" className="order-1 lg:order-2">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700">
+                  <MessageSquareHeart className="h-4 w-4" />
+                  พนักงานคนที่ 2 · แอดมิน AI ตอบคอมเมนต์ป้ายยา
+                </div>
+                <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
+                  ร่างคอมเมนต์ภาษาไทยเป็นธรรมชาติ ไม่แข็งเหมือนบอทแปล
+                </h3>
+                <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
+                  AI อ่านบริบทโพสต์และคำถามของลูกค้าอย่างเข้าใจ แล้วสร้างคำตอบป้ายยาที่เข้ากับจุดขายร้านคุณได้ถึง 3 โทน
+                  พร้อมตอบกลับอัตโนมัติหรือเลือกอนุมัติก่อนโพสต์ได้ทันทีโดยไม่ต้องเปิดคอมค้างไว้
+                </p>
+                <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-semibold text-emerald-700">
+                  <ShieldCheck className="h-4 w-4" />
+                  รองรับคำลงท้าย ครับ / ค่ะ / นะค้า ตามบุคลิกแบรนด์
+                </div>
+              </ScrollReveal>
+            </div>
+
+            {/* Block 3: Auto-Inbox 24/7 Sales Closer (Cloud Webhook) */}
+            <div className="grid items-center gap-12 lg:grid-cols-2">
+              <ScrollReveal direction="left">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-700">
+                  <Send className="h-4 w-4" />
+                  พนักงานคนที่ 3 · ระบบส่ง Inbox Auto ปิดการขาย 24 ชม.
+                </div>
+                <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
+                  ลูกค้าเม้นต์สนใจปุ๊บ ส่ง Inbox Auto ทักหาและปิดการขายให้ทันที
+                </h3>
+                <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
+                  ทำงานอัตโนมัติบน Cloud ตลอด 24 ชั่วโมง{" "}
+                  <strong className="font-semibold text-slate-800">
+                    ไม่ต้องเปิดคอมทิ้งไว้
+                  </strong>{" "}
+                  เพียงเชื่อมต่อเพจ Facebook, Instagram หรือ LINE OA เมื่อลูกค้าคอมเมนต์สอบถามหรือทักเข้ามา
+                  AI จะดึงเข้า Inbox ส่งรายละเอียดสินค้า โปรโมชัน และปิดออเดอร์ให้ทันทีแบบไม่หลุดสักแชท
+                </p>
+                <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-500" />
+                    ลูกค้าเม้นต์ &ldquo;สนใจ / ขอราคา&rdquo; → ตอบคอมเมนต์ + ส่ง Inbox Auto ใน 1 วินาที
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-500" />
+                    ตอบคำถามตามจุดขายสินค้า ส่งโปรโมชัน และแนบลิงก์ชำระเงินปิดการขายอัตโนมัติ
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-500" />
+                    เชื่อมต่อผ่าน Official API (Meta &amp; LINE) ทำงานตอนหลับได้ ปลอดภัย 100%
+                  </li>
+                </ul>
+              </ScrollReveal>
+
+              {/* Authentic Facebook Comment -> Real Facebook Messenger Auto-Inbox */}
+              <ScrollReveal direction="right" delayMs={120}>
+                <FbAutoInboxMessengerMockup />
+              </ScrollReveal>
+            </div>
+
+            {/* Block 4: Arcads-style AI UGC Video Studio (Coming Soon) */}
+            <div className="grid items-center gap-12 lg:grid-cols-2">
+              <ScrollReveal direction="left" delayMs={120} className="order-2 lg:order-1 relative rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-white to-sky-50/60 p-6 md:p-8 shadow-xl shadow-slate-200/40">
+                <span className="absolute -top-3.5 left-6 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-bold text-amber-800 shadow-2xs">
+                  ⏳ เร็วๆ นี้ (Coming Soon)
+                </span>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white shadow-lg">
+                    <div className="flex items-center justify-between text-[11px] text-sky-300">
+                      <span>9:16 TikTok / Reels</span>
+                      <span className="rounded bg-sky-500/20 px-2 py-0.5 font-bold">
+                        โหมดถือสินค้าจริง
+                      </span>
+                    </div>
+                    <div className="mt-8 rounded-xl bg-white/10 p-3 backdrop-blur-xs">
+                      <p className="text-xs font-semibold text-amber-300">
+                        นักแสดง AI: คุณมายด์ (สายบิวตี้)
+                      </p>
+                      <p className="font-body mt-1 text-xs leading-snug text-white/90">
+                        &ldquo;ตัวนี้แหละค่ะที่ช่วยให้รอยสิวจางไวมาก เนื้อซึมไวไม่เหนียวเลย!&rdquo;
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-md">
+                    <div>
+                      <p className="text-xs font-bold text-amber-600 uppercase">
+                        COMING SOON · MVP 2
+                      </p>
+                      <p className="mt-2 text-sm font-bold text-slate-900">
+                        ดาวน์โหลดไฟล์ MP4 คมชัดพร้อมยิงแอด
+                      </p>
+                      <p className="font-body mt-2 text-xs text-slate-500 leading-relaxed">
+                        ฟีเจอร์เรนเดอร์คลิปรีวิว AI กำลังเตรียมเปิดให้ใช้งานในอัปเดตถัดไป ทดลองแต่งสคริปต์ล่วงหน้าได้แล้ววันนี้
+                      </p>
+                    </div>
+                    <Link
+                      href="/dashboard/video-studio"
+                      className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      ดูตัวอย่างสตูดิโอ (เร็วๆ นี้)
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </ScrollReveal>
+
+              <ScrollReveal direction="right" className="order-1 lg:order-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3.5 py-1.5 text-xs font-bold text-indigo-700">
+                    <Video className="h-4 w-4" />
+                    พนักงานคนที่ 4 · ครีเอทีฟ &amp; พรีเซนเตอร์ทำคลิป AI
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                    เร็วๆ นี้ (Coming Soon)
+                  </span>
+                </div>
+                <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
+                  เสกคลิปรีวิวสินค้า AI ลุคคนไทยสมจริง พร้อมยิง Ads ในไม่กี่นาที
+                </h3>
+                <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
+                  ไม่ต้องส่งสินค้าไปจ้างอินฟลูเอนเซอร์แล้วรอเป็นอาทิตย์ เลือกนายแบบ/นางแบบ AI
+                  สไตล์ถ่ายมือถือบ้านๆ อัปโหลดรูปสินค้า แล้วเลือกสร้างคลิปได้ถึง 2 โหมด
+                  พร้อมซับไตเติลภาษาไทยไม่สระลอย
+                </p>
+                <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-indigo-500" />
+                    <strong>โหมด 1 (1 เครดิต):</strong> พูดรีวิวหน้ากล้อง + ตัดสลับภาพสินค้าฉลากคมชัด 100%
+                  </li>
+                  <li className="flex items-center gap-2.5">
+                    <Check className="h-4 w-4 text-indigo-500" />
+                    <strong>โหมด 2 (2 เครดิต):</strong> นักแสดง AI ถือสินค้าของคุณในมือพูดรีวิวจริงๆ
+                  </li>
+                </ul>
+              </ScrollReveal>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* High-Contrast Deep Navy Banner (Bazzly Mid-Page Style) */}
+      <section className="px-4 py-8">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-[#0f2847] to-slate-950 px-6 py-16 text-center text-white shadow-2xl md:px-14 md:py-20">
+          <h2 className="mx-auto max-w-3xl text-3xl leading-[1.32] font-bold md:text-5xl">
+            ให้ SellSquad ทำงานหนักหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
+          </h2>
+          <p className="font-body mx-auto mt-4 max-w-xl text-base text-sky-100/80 md:text-lg">
+            ทดลองใช้งานได้ทันที ผูก LINE Login ยืนยันเบอร์มือถือ รับเครดิตสร้างคลิปรีวิวสินค้าฟรี 1 คลิป
+          </p>
+          <div className="mt-8">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 px-8 py-4 text-base font-bold text-white shadow-xl shadow-sky-500/25 transition hover:brightness-110"
+            >
+              เริ่มสร้างทีมการตลาด AI ฟรีตอนนี้
+              <ArrowRight className="h-5 w-5" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing + How Credits Work Breakdown (Bazzly Pricing Style) */}
+      <section id="pricing" className="py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold tracking-widest text-sky-600 uppercase">
+              PRICING & CREDITS
+            </p>
+            <h2 className="mt-2 text-3xl leading-[1.3] font-bold text-slate-900 md:text-5xl">
+              คุ้มกว่าจ้างแอดมิน{" "}
+              <span className="primary-text-gradient">เริ่มเติบโตวันนี้</span>
+            </h2>
+            <p className="font-body mt-4 text-lg text-slate-500">
+              เลือกแพ็กเกจรายเดือนตามขนาดธุรกิจ เติมเครดิตทำคลิปเพิ่มผ่าน QR PromptPay ได้ตลอดเมื่อต้องการ
+            </p>
+          </div>
+
+          <div className="mt-14 grid gap-6 lg:grid-cols-3">
+            {plans.map((plan) => (
+              <div
+                key={plan.tier}
+                className={`relative flex flex-col justify-between rounded-3xl bg-white p-7 transition ${
+                  plan.popular
+                    ? "border-2 border-sky-400 shadow-2xl shadow-sky-500/10"
+                    : "border border-slate-200/90 shadow-lg shadow-slate-200/30"
+                }`}
+              >
+                {plan.popular && (
+                  <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
+                    <Crown className="h-3.5 w-3.5" />
+                    ขายดีที่สุด
+                  </span>
+                )}
+
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">
+                    {plan.nameTh}
+                  </h3>
+                  <p className="font-body mt-1.5 text-sm text-slate-500">
+                    {plan.taglineTh}
+                  </p>
+
+                  <div className="mt-6 flex items-baseline gap-1.5">
+                    <span className="text-4xl font-extrabold tracking-tight text-slate-900">
+                      ฿{plan.priceThbMonthly.toLocaleString()}
+                    </span>
+                    <span className="text-sm font-medium text-slate-500">
+                      / เดือน
+                    </span>
+                  </div>
+
+                  <ul className="mt-6 space-y-3 border-t border-slate-100 pt-6 text-sm text-slate-700">
+                    {plan.featuresTh.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  href="/dashboard/billing"
+                  className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold transition ${
+                    plan.popular
+                      ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/20 hover:brightness-105"
+                      : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100"
+                  }`}
+                >
+                  เลือกแพ็กเกจนี้
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          {/* Credit Breakdown & PromptPay Top-up Card */}
+          <div className="mx-auto mt-10 max-w-4xl rounded-3xl border border-sky-200/60 bg-white p-7 shadow-lg shadow-sky-500/5 md:p-8">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-lg font-bold text-slate-900">
+                    ระบบเครดิตคลิป AI ทำงานอย่างไร?
+                  </h4>
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                    เร็วๆ นี้ (Coming Soon)
+                  </span>
+                </div>
+                <p className="font-body mt-1 text-sm text-slate-500">
+                  การหาลูกค้าและแจ้งเตือน LINE รวมอยู่ในแพ็กเกจรายเดือนแล้ว เครดิตจะถูกตัดเฉพาะตอนสั่งสร้างคลิปวิดีโอเท่านั้น:
+                </p>
+                <div className="mt-4 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5">
+                    <span className="font-medium text-slate-700">
+                      คลิปโหมดพูดหน้ากล้อง + ภาพสินค้าชัดเป๊ะ
+                    </span>
+                    <span className="font-bold text-sky-700">1 เครดิต</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5">
+                    <span className="font-medium text-slate-700">
+                      คลิปโหมดนักแสดง AI ถือสินค้าในมือพูดรีวิว
+                    </span>
+                    <span className="font-bold text-indigo-700">2 เครดิต</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-sky-50/80 to-indigo-50/80 p-5">
+                <div>
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-sky-700 shadow-2xs">
+                    รองรับสแกน QR PromptPay อัตโนมัติ
+                  </span>
+                  <h4 className="mt-3 text-base font-bold text-slate-900">
+                    เติมเครดิตทำคลิปเพิ่มได้ตลอด (เครดิตไม่หมดอายุ)
+                  </h4>
+                  <div className="mt-3 space-y-2 text-sm">
+                    {topups.map((pack) => (
+                      <div
+                        key={pack.id}
+                        className="flex items-center justify-between rounded-xl bg-white/90 px-3.5 py-2 shadow-2xs"
+                      >
+                        <span className="font-semibold text-slate-800">
+                          {pack.nameTh}
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          ฿{pack.priceThb.toLocaleString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-4 text-xs text-slate-500">
+                  ชำระผ่าน Stripe Thailand เงินเข้าปุ๊บเครดิตเด้งเข้าบัญชีใน 3 วินาที ไม่ต้องส่งสลิป
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200/70 bg-white py-12">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white">
+              <Zap className="h-4 w-4 fill-current" />
+            </span>
+            <span className="font-bold text-slate-900">SellSquad</span>
+            <span>— ทีมการตลาด AI ประจำธุรกิจไทย</span>
+          </div>
+          <p>© 2026 SellSquad. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

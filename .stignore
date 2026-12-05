@@ -1,0 +1,8 @@
+// Syncthing ignore rules for SellSquad (prevents heavy build & git lock collisions)
+node_modules
+.next
+.turbo
+dist
+build
+.output
+.git/index.lock

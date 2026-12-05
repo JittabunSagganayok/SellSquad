@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-prompt), var(--font-jakarta), system-ui, sans-serif;
+  --font-body: var(--font-noto-thai), var(--font-prompt), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-prompt), var(--font-jakarta), system-ui, sans-serif;
+    color: #0f172a;
+    background-color: #ffffff;
+  }
+
+  body {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Authentic Bazzly-style architectural SVG grid backdrop */
+.bg-bazzly-grid {
+  background-color: #ffffff;
+  background-image: url("/images/grid-pattern.svg");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+.bg-bazzly-grid-mask {
+  background-image: url("/images/grid-pattern.svg");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 55%, rgba(0, 0, 0, 0.25) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 55%, rgba(0, 0, 0, 0.25) 100%);
+}
+
+/* Thai-safe gradient text (extra vertical room prevents Thai upper tone mark clipping) */
+.primary-text-gradient {
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-top: 0.08em;
+  padding-bottom: 0.08em;
+}
+
+.hot-text-gradient {
+  background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-top: 0.08em;
+  padding-bottom: 0.08em;
+}
+
+/* Glowing vertical connector rail between connected workflow cards */
+@keyframes beamFlow {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 0% 200%;
+  }
+}
+
+@keyframes dotPulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(79, 201, 255, 0.75);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(56, 189, 248, 1);
+    transform: scale(1.18);
+  }
+}
+
+.connector-rail {
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.15) 0%,
+    #38bdf8 45%,
+    #6366f1 55%,
+    rgba(56, 189, 248, 0.15) 100%
+  );
+  background-size: 100% 200%;
+  animation: beamFlow 2.2s linear infinite;
+  box-shadow: 0 0 12px rgba(79, 201, 255, 0.55);
+}
+
+.connector-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #38bdf8;
+  animation: dotPulseGlow 2s ease-in-out infinite;
+}
