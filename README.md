@@ -9,6 +9,7 @@
 📚 **เอกสารหลักในโปรเจกต์:**
 - [AGENTS.md](./AGENTS.md) — กฎเหล็กสถาปัตยกรรมและขอบเขต MVP 1 / MVP 2 (AI อ่านไฟล์นี้อัตโนมัติ)
 - [pricing_and_plg_strategy.md](./pricing_and_plg_strategy.md) — แผนราคาใหม่ (`0฿ ทดลองสแกนฟรี 3 ครั้ง` / `199฿ บุคคลทั่วไป` / `990฿ ร้านค้ามีเพจ` / `2,490฿ Agency`) และการคำนวณกำไรต่อแพ็กเกจ
+- [test_cases_and_qa_plan.md](./test_cases_and_qa_plan.md) — ตาราง Test Cases ทั้ง 30 ข้อ และคู่มือรัน Automated Tests (`test:unit`, `test:e2e`, `test:all`)
 - [mvp_roadmap_and_gtm.md](./mvp_roadmap_and_gtm.md) — แผนแยกเฟส MVP 1 vs MVP 2, วิเคราะห์กลุ่มลูกค้า, Use Case ยอดนิยม และแผนยิง Ads
 - [saas_production_blueprint.md](./saas_production_blueprint.md) — พิมพ์เขียวสถาปัตยกรรม Production และ Database Schema ฉบับเต็ม
 - [ba_sa_workflows.md](./ba_sa_workflows.md) — แผนผัง BA / SA Sequence & Flow Diagrams
@@ -72,7 +73,12 @@ npx --yes pnpm@10 dev:web
 # ตรวจ TypeScript ทั้ง 8 แพ็กเกจใน Monorepo
 npx --yes pnpm@10 typecheck
 
-# ทดสอบระบบกรองโพสต์แม่ค้าไทยและให้คะแนน Lead แบบ Offline
+# รัน Automated Tests ทั้งหมดในคำสั่งเดียว (Unit + Security + Radar + Playwright E2E)
+npx --yes pnpm@10 test:all
+
+# หรือเลือกรันแยกตามชุดทดสอบ
+npx --yes pnpm@10 test:unit
+npx --yes pnpm@10 test:e2e
 npx --yes pnpm@10 test:radar
 
 # ทดสอบกวาดโพสต์จริงแบบ Live (OpenSERP + ระบุกลุ่ม Facebook เสริมได้)

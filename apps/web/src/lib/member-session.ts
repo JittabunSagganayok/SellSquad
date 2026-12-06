@@ -1,6 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { FREE_TRIAL_PLAN } from "@sellsquad/billing/plans";
-import { cookies } from "next/headers";
 
 export const MEMBER_COOKIE_NAME = "sellscout_member";
 export const MAX_FREE_SCANS = FREE_TRIAL_PLAN.freeLiveScansTotal; // 3
@@ -76,6 +75,7 @@ export async function getCurrentMemberSession(): Promise<{
   scansUsed: number;
   scansRemaining: number;
 }> {
+  const { cookies } = await import("next/headers");
   const jar = await cookies();
   const raw = jar.get(MEMBER_COOKIE_NAME)?.value;
   const member = decodeMemberCookie(raw);
