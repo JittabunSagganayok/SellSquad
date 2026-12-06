@@ -14,6 +14,7 @@ import {
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
+import { line as lineOAuthProvider } from "better-auth/plugins/generic-oauth";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 
 /**
@@ -315,19 +316,37 @@ export function createSellSquadAuth() {
       genericOAuth({
         config: process.env.LINE_LOGIN_CHANNEL_ID
           ? [
-              {
-                providerId: "line",
-                clientId: process.env.LINE_LOGIN_CHANNEL_ID,
-                clientSecret: process.env.LINE_LOGIN_CHANNEL_SECRET ?? "",
-                authorizationUrl:
-                  "https://access.line.me/oauth2/v2.1/authorize",
-                tokenUrl: "https://api.line.me/oauth2/v2.1/token",
-                userInfoUrl: "https://api.line.me/v2/profile",
-                scopes: ["profile", "openid", "email"],
-                authorizationUrlParams: {
-                  bot_prompt: "aggressive",
-                },
-              },
+              (() => {
+                const baseLine = lineOAuthProvider({
+                  providerId: "line",
+                  clientId: process.env.LINE_LOGIN_CHANNEL_ID,
+                  clientSecret: process.env.LINE_LOGIN_CHANNEL_SECRET ?? "",
+                  scopes: ["openid", "profile", "email"],
+                });
+                return {
+                  ...baseLine,
+                  authorizationUrlParams: {
+                    bot_prompt: "aggressive",
+                  },
+                  getUserInfo: async (tokens) => {
+                    const info = await baseLine.getUserInfo?.(tokens);
+                    if (!info) return null;
+                    const sub = String(
+                      (info as { sub?: string; id?: string }).sub ??
+                        (info as { id?: string }).id ??
+                        "",
+                    );
+                    if (!sub) return null;
+                    return {
+                      ...info,
+                      id: sub,
+                      sub,
+                      name: info.name || "สมาชิก LINE",
+                      email: info.email || `line.${sub}@member.sellscout.local`,
+                    };
+                  },
+                };
+              })(),
             ]
           : [],
       }),

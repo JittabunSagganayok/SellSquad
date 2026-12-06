@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-export const PENDING_EMAIL_COOKIE = "sellscout_pending_email";
+const PENDING_EMAIL_COOKIE = "sellscout_pending_email";
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
