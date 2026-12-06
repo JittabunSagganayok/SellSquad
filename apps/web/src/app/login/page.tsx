@@ -2,7 +2,7 @@
 
 import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import { LineLogo } from "@/components/SocialLogos";
-import { ArrowRight, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { Loader2, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -168,8 +168,7 @@ export default function LoginPage() {
             ) : (
               <LineLogo className="h-5 w-5 shrink-0 rounded-md ring-1 ring-white/40" />
             )}
-            เข้าสู่ระบบด้วย LINE (รับสิทธิ์สแกนฟรี 3 ครั้ง)
-            <ArrowRight className="h-4 w-4" />
+            เข้าสู่ระบบด้วย LINE
           </button>
 
           {oauthStatus.google && (
