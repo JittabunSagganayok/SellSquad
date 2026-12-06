@@ -167,28 +167,30 @@ export default function LoginPage() {
           สมัครสมาชิก / เข้าสู่ระบบ
         </h1>
         <p className="font-body mt-1.5 text-sm text-slate-500">
-          ระบบจะสร้างพื้นที่ทำงาน (Workspace) บนฐานข้อมูลให้คุณอัตโนมัติ พร้อมรับสิทธิ์ทดลองสแกนหาคนซื้อสดฟรี 3 ครั้ง
+          เข้าสู่ระบบด้วย LINE ใน 1 คลิก เพื่อสร้างพื้นที่ทำงานของคุณและรับสิทธิ์ทดลองสแกนหาคนซื้อฟรี 3 ครั้ง
         </p>
 
-        {/* Optional Member Profile Inputs (Persisted in Neon PostgreSQL `users` & `workspaces`) */}
-        <div className="mt-5 space-y-2.5">
-          <input
-            type="text"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="ชื่อเล่น หรือชื่อร้านของคุณ (เช่น คุณนนท์ / ClearSkin)"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-          />
-          <input
-            type="text"
-            value={emailOrLineId}
-            onChange={(e) => setEmailOrLineId(e.target.value)}
-            placeholder="อีเมล หรือ LINE ID (ใช้ระบุบัญชีเดิมเมื่อกลับเข้ามาใหม่)"
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-          />
-        </div>
+        {/* Show clean 1-click OAuth when LINE/Google is configured; only show dev inputs if no OAuth keys exist */}
+        {!oauthStatus.line && !oauthStatus.google && (
+          <div className="mt-5 space-y-2.5">
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="ชื่อเล่น หรือชื่อร้านของคุณ (โหมดทดสอบ)"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            />
+            <input
+              type="text"
+              value={emailOrLineId}
+              onChange={(e) => setEmailOrLineId(e.target.value)}
+              placeholder="อีเมล หรือ LINE ID (โหมดทดสอบ)"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            />
+          </div>
+        )}
 
-        <div className="mt-4 space-y-2.5">
+        <div className="mt-6 space-y-2.5">
           <button
             type="button"
             disabled={signingIn}
@@ -204,14 +206,16 @@ export default function LoginPage() {
             <ArrowRight className="h-4 w-4" />
           </button>
 
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => handleMemberSignIn("google")}
-            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            ดำเนินการต่อด้วยบัญชี Google / อีเมล
-          </button>
+          {oauthStatus.google && (
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => handleMemberSignIn("google")}
+              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              ดำเนินการต่อด้วยบัญชี Google
+            </button>
+          )}
         </div>
 
         {/* Step 2: Thai Phone OTP Verification Guard */}

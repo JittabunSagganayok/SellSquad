@@ -372,24 +372,26 @@ export function FreeLiveScanPlayground() {
               </button>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                type="text"
-                value={signupName}
-                onChange={(e) => setSignupName(e.target.value)}
-                placeholder="ชื่อเล่น / ชื่อร้านของคุณ (เช่น คุณนนท์)"
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
-              />
-              <input
-                type="text"
-                value={signupContact}
-                onChange={(e) => setSignupContact(e.target.value)}
-                placeholder="LINE ID หรือเบอร์โทร (รับแจ้งเตือนภายหลัง)"
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
-              />
-            </div>
+            {!oauthLineEnabled && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={signupName}
+                  onChange={(e) => setSignupName(e.target.value)}
+                  placeholder="ชื่อเล่น / ชื่อร้านของคุณ (โหมดทดสอบ)"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
+                />
+                <input
+                  type="text"
+                  value={signupContact}
+                  onChange={(e) => setSignupContact(e.target.value)}
+                  placeholder="LINE ID หรือเบอร์โทร (โหมดทดสอบ)"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
+                />
+              </div>
+            )}
 
-            <div className="mt-3.5 flex flex-col gap-2.5 sm:flex-row">
+            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
               <button
                 type="button"
                 disabled={authSubmitting}
@@ -399,14 +401,16 @@ export function FreeLiveScanPlayground() {
                 <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
                 เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
               </button>
-              <button
-                type="button"
-                disabled={authSubmitting}
-                onClick={() => handleQuickMemberSignIn("google")}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                ดำเนินการต่อด้วยบัญชี Google
-              </button>
+              {!oauthLineEnabled && (
+                <button
+                  type="button"
+                  disabled={authSubmitting}
+                  onClick={() => handleQuickMemberSignIn("google")}
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                >
+                  ดำเนินการต่อด้วยบัญชี Google
+                </button>
+              )}
             </div>
           </div>
         )}
