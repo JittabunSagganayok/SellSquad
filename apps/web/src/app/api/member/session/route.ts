@@ -7,9 +7,9 @@ import {
   MEMBER_COOKIE_NAME,
   revokeMemberSessionToken,
 } from "@/lib/member-session";
-import { upsertMemberInDatabase } from "@sellsquad/auth";
+import { createSellSquadAuth, upsertMemberInDatabase } from "@sellsquad/auth";
 import { isDatabaseConfigured } from "@sellsquad/db";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -125,7 +125,22 @@ export async function DELETE() {
   if (decoded?.sessionToken) {
     await revokeMemberSessionToken(decoded.sessionToken);
   }
+
+  // Also revoke Better Auth DB session (LINE / Google OAuth) if active
+  if (isDatabaseConfigured()) {
+    try {
+      const reqHeaders = await headers();
+      const auth = createSellSquadAuth();
+      await auth.api.signOut({ headers: reqHeaders });
+    } catch {
+      // Ignore if no Better Auth session was active
+    }
+  }
+
   const res = NextResponse.json({ ok: true, authenticated: false });
   res.cookies.delete(MEMBER_COOKIE_NAME);
+  res.cookies.delete("sellscout_pending_email");
+  res.cookies.delete("better-auth.session_token");
+  res.cookies.delete("__Secure-better-auth.session_token");
   return res;
 }

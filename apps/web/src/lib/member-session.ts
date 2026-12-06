@@ -24,6 +24,7 @@ export interface MemberSessionPayload {
   sessionToken?: string;
   name: string;
   contact: string;
+  image?: string | null;
   provider: "line" | "google" | "phone" | "email";
   createdAt: number;
 }
@@ -132,6 +133,8 @@ export async function getCurrentMemberSession(): Promise<{
           userId: dbMember.user.id,
           workspaceId: ws.id,
           name: dbMember.user.name,
+          contact: dbMember.user.email,
+          image: dbMember.user.image ?? null,
         },
         workspace: {
           id: ws.id,
@@ -182,6 +185,7 @@ export async function getCurrentMemberSession(): Promise<{
             workspaceId: ws.id,
             name: baSession.user.name || "SellScout Member",
             contact: resolvedEmail,
+            image: baSession.user.image ?? null,
             provider: "line",
             createdAt: Date.now(),
           },

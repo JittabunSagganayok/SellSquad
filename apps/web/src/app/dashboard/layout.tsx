@@ -1,42 +1,74 @@
-import { DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import {
-  Coins,
-  CreditCard,
-  FolderKanban,
-  Inbox,
-  LayoutDashboard,
-  Puzzle,
-  Video,
-} from "lucide-react";
+  DashboardSidebarAccount,
+  DashboardSidebarNav,
+} from "@/components/DashboardSidebarAccount";
+import { DetectiveLogoIcon } from "@/components/DetectiveMascot";
+import { getCurrentMemberSession } from "@/lib/member-session";
 import Link from "next/link";
 
-const NAV_ITEMS: Array<{
-  href: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  comingSoon?: boolean;
-}> = [
-  { href: "/dashboard", label: "ภาพรวมทีม AI", icon: LayoutDashboard },
-  { href: "/dashboard/campaigns/new", label: "ตั้งค่าแคมเปญสินค้า", icon: FolderKanban },
-  { href: "/dashboard/leads", label: "ถาดลูกค้าพร้อมซื้อ (Leads)", icon: Inbox },
-  {
-    href: "/dashboard/video-studio",
-    label: "สตูดิโอสร้างคลิป AI",
-    icon: Video,
-    comingSoon: true,
-  },
-  { href: "/dashboard/billing", label: "แพ็กเกจ & เติมเครดิต", icon: CreditCard },
-];
+export const dynamic = "force-dynamic";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { member, workspace, scansRemaining } = await getCurrentMemberSession();
+
+  const serializedMember = member
+    ? {
+        name: member.name,
+        contact: member.contact,
+        image: member.image ?? null,
+      }
+    : null;
+
+  const serializedWorkspace = workspace
+    ? {
+        id: workspace.id,
+        name: workspace.name,
+        planTier: workspace.planTier,
+        freeScansUsed: workspace.freeScansUsed,
+        creditBalance: workspace.creditBalance,
+        passExpiresAt: workspace.passExpiresAt
+          ? workspace.passExpiresAt.toISOString()
+          : null,
+      }
+    : null;
+
   return (
-    <div className="flex min-h-screen bg-slate-50/70">
+    <div className="flex min-h-screen flex-col bg-slate-50/70 lg:flex-row">
+      {/* Mobile / Tablet Compact Top Bar */}
+      <header className="flex items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3 lg:hidden">
+        <Link href="/" className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600">
+            <DetectiveLogoIcon className="h-4 w-4" />
+          </span>
+          <span className="text-base font-bold text-slate-900">SellScout</span>
+        </Link>
+
+        {serializedMember ? (
+          <Link
+            href="/dashboard/billing"
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+          >
+            {serializedMember.name} ·{" "}
+            {serializedWorkspace?.planTier === "free_trial"
+              ? `ฟรี ${scansRemaining}/3`
+              : serializedWorkspace?.planTier?.toUpperCase()}
+          </Link>
+        ) : (
+          <Link
+            href="/login"
+            className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white"
+          >
+            เข้าสู่ระบบ
+          </Link>
+        )}
+      </header>
+
       {/* Left Sidebar */}
-      <aside className="hidden w-68 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white p-5 lg:flex">
+      <aside className="hidden w-72 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white p-5 lg:flex">
         <div>
           <Link href="/" className="flex items-center gap-2.5 px-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-sm">
@@ -52,58 +84,16 @@ export default function DashboardLayout({
             </div>
           </Link>
 
-          <nav className="mt-8 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-sky-50/80 hover:text-sky-700"
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon className="h-4 w-4 text-slate-400" />
-                    {item.label}
-                  </span>
-                  {item.comingSoon && (
-                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                      เร็วๆ นี้
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+          <DashboardSidebarNav />
         </div>
 
-        {/* Credit Wallet Widget */}
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 to-indigo-50/90 p-4">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800">
-                <Coins className="h-4 w-4 text-sky-600" />
-                กระเป๋าเครดิตคลิป AI
-              </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-indigo-700 shadow-2xs">
-                15 เครดิต
-              </span>
-            </div>
-            <p className="mt-1.5 text-[11px] text-slate-600">
-              แพ็กเกจ Pro · แจ้งเตือน LINE เชื่อมต่อแล้ว
-            </p>
-            <Link
-              href="/dashboard/billing"
-              className="mt-3 block w-full rounded-xl bg-white py-2 text-center text-xs font-bold text-sky-700 shadow-2xs hover:bg-sky-50"
-            >
-              + เติมเครดิตด้วย QR PromptPay
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-            <Puzzle className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>Chrome Extension: พร้อมใช้งาน</span>
-          </div>
-        </div>
+        {/* Live Member Account, Plan Tier, Scan Quota & Sign Out */}
+        <DashboardSidebarAccount
+          member={serializedMember}
+          workspace={serializedWorkspace}
+          scansRemaining={scansRemaining}
+          scansMax={3}
+        />
       </aside>
 
       {/* Main Content */}
