@@ -296,6 +296,7 @@ export function createSellSquadAuth() {
       accountLinking: {
         enabled: true,
         trustedProviders: ["google", "line"],
+        requireLocalEmailVerified: false,
       },
     },
     databaseHooks: {
