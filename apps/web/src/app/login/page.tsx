@@ -186,7 +186,7 @@ export default function LoginPage() {
 
         <p className="mt-5 flex items-center gap-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          ยืนยันตัวตนผ่าน LINE จริง · ข้อมูลสมาชิกและโควตาบันทึกถาวรบน PostgreSQL
+          ยืนยันตัวตนผ่าน LINE ปลอดภัย ไม่ต้องจำรหัสผ่าน · ไม่ส่งสแปมรบกวน
         </p>
       </div>
     </div>
