@@ -1,7 +1,7 @@
 "use client";
 
 import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
-import { LineLogo } from "@/components/SocialLogos";
+import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
 import { Loader2, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,19 +35,23 @@ export default function LoginPage() {
   async function handleMemberSignIn(provider: "line" | "google") {
     setErrorMsg(null);
     const cleanEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบ");
+
+    // Require manual email before LINE Login (since LINE doesn't always return email);
+    // Google OAuth returns the user's real verified Gmail automatically!
+    if (provider === "line" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE");
       return;
     }
 
     setSigningIn(true);
     try {
-      // Save required email for news/updates before OAuth redirect
-      await fetch("/api/member/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail }),
-      });
+      if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        await fetch("/api/member/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail }),
+        });
+      }
 
       if (provider === "line" && oauthStatus.line) {
         const res = await fetch("/api/auth/sign-in/social", {
@@ -176,8 +180,9 @@ export default function LoginPage() {
               type="button"
               disabled={signingIn}
               onClick={() => handleMemberSignIn("google")}
-              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
             >
+              <GoogleLogo className="h-5 w-5 shrink-0" />
               ดำเนินการต่อด้วยบัญชี Google
             </button>
           )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
-import { LineLogo } from "@/components/SocialLogos";
+import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
 import {
   ArrowRight,
   Check,
@@ -52,6 +52,7 @@ export function FreeLiveScanPlayground() {
   const [query, setQuery] = useState("Rolex Submariner มือสอง");
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [oauthLineEnabled, setOauthLineEnabled] = useState(false);
+  const [oauthGoogleEnabled, setOauthGoogleEnabled] = useState(false);
   const [scansRemaining, setScansRemaining] = useState<number>(3);
   const [scansMax, setScansMax] = useState<number>(3);
 
@@ -87,6 +88,9 @@ export function FreeLiveScanPlayground() {
         }) => {
           if (data.oauthConfigured?.line) {
             setOauthLineEnabled(true);
+          }
+          if (data.oauthConfigured?.google) {
+            setOauthGoogleEnabled(true);
           }
           if (data.authenticated && data.member) {
             setMember(data.member);
@@ -175,26 +179,31 @@ export function FreeLiveScanPlayground() {
   async function handleQuickMemberSignIn(provider: "line" | "google") {
     setAuthErrorMsg(null);
     const cleanEmail = signupEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setAuthErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบ");
+    if (provider === "line" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE");
       return;
     }
 
     setAuthSubmitting(true);
     try {
-      await fetch("/api/member/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail }),
-      });
+      if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        await fetch("/api/member/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail }),
+        });
+      }
 
-      // Redirect to real LINE Login OAuth when configured
-      if (provider === "line" && oauthLineEnabled) {
+      // Redirect to real LINE / Google OAuth when configured
+      if (
+        (provider === "line" && oauthLineEnabled) ||
+        (provider === "google" && oauthGoogleEnabled)
+      ) {
         const oauthRes = await fetch("/api/auth/sign-in/social", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            provider: "line",
+            provider,
             callbackURL: "/#try-scan",
           }),
         });
@@ -417,6 +426,17 @@ export function FreeLiveScanPlayground() {
                   <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
                   เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
                 </button>
+                {oauthGoogleEnabled && (
+                  <button
+                    type="button"
+                    disabled={authSubmitting}
+                    onClick={() => handleQuickMemberSignIn("google")}
+                    className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <GoogleLogo className="h-4 w-4 shrink-0" />
+                    เข้าสู่ระบบด้วย Google
+                  </button>
+                )}
               </div>
             </div>
           </div>
