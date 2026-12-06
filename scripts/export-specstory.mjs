@@ -56,6 +56,7 @@ function sanitizeMarkdown(input) {
     /\bgithub_pat_[0-9A-Za-z_]{30,}\b/g,
     /\bxox[baprs]-[0-9A-Za-z-]{16,}\b/g,
     /\bDOTENV_PRIVATE_KEY(?:_[A-Z0-9]+)?\s*=\s*["']?[0-9a-fA-F]{32,}["']?/g,
+    /\bpostgres(?:ql)?:\/\/[^\s"'`<>]+/gi,
     /\beyJ[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]{20,}\b/g,
   ];
   for (const re of secretPatterns) {

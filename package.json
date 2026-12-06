@@ -13,6 +13,7 @@
     "dev:worker": "turbo run dev --filter=@sellsquad/worker",
     "dev:ext": "turbo run dev --filter=@sellsquad/extension",
     "test:unit": "pnpm --filter @sellsquad/worker exec tsx ../../scripts/test-unit.ts",
+    "test:db": "pnpm --filter @sellsquad/worker exec tsx ../../scripts/test-db-neon.ts",
     "test:radar": "pnpm --filter @sellsquad/worker test:radar",
     "test:radar:live": "pnpm --filter @sellsquad/worker test:radar:live",
     "test:e2e": "pnpm --filter @sellsquad/worker exec tsx ../../scripts/test-e2e.ts",
@@ -34,5 +35,9 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20"
   }
 }

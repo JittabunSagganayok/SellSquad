@@ -23,13 +23,13 @@
 ### 🏁 Sprint 1: ฐานข้อมูลจริง + ระบบล็อกอินสมาชิกถาวร (`Real DB & Persistent Auth`)
 **📅 กำหนดเสร็จ (Deadline): วันพุธที่ 9 ธ.ค. 2026**
 
-- [ ] **`T1.1` เชื่อมต่อ PostgreSQL จริงสำหรับรัน Local**
+- [x] **`T1.1` เชื่อมต่อ PostgreSQL จริงสำหรับรัน Local** *(เสร็จแล้ว — เชื่อม Neon PostgreSQL `frosty-meadow-85634115` และ Push ตารางครบ)*
   - *วิธีทำที่ไวที่สุด (ไม่ต้องลง Docker หนักเครื่อง):* สร้างฟรีโปรเจกต์บน **Neon.tech** หรือ **Supabase** นำค่า `DATABASE_URL` ใส่ไฟล์ `.env`
   - รัน `npx --yes pnpm@10 db:push` เพื่อสร้างตารางจริงครบทั้ง 13 ตาราง (`users`, `workspaces`, `campaigns`, `social_leads`, `credit_ledger` ฯลฯ)
-- [ ] **`T1.2` ผูกระบบสมัครสมาชิก/ล็อกอินจริงเข้ากับตาราง `users` และ `workspaces`**
+- [x] **`T1.2` ผูกระบบสมัครสมาชิก/ล็อกอินจริงเข้ากับตาราง `users` และ `workspaces`** *(เสร็จแล้ว — รองรับทั้ง Better Auth Hook + สร้าง `users`, `sessions`, `workspaces` อัตโนมัติบน Neon)*
   - ตั้งค่า `LINE Login Channel` (โหมด Dev Callback `http://localhost:3005/api/auth/callback/line`) และ/หรือ Google OAuth ใน `.env`
   - เขียน Hook สร้าง `workspace` เริ่มต้น (`planTier = "free_trial"`, `freeScansUsed = 0`) ให้อัตโนมัติทันทีที่ผู้ใช้ล็อกอินครั้งแรก
-- [ ] **`T1.3` ย้ายโควตาสแกนฟรี 3 ครั้ง (`freeScansUsed`) และสถานะแพ็กเกจลง PostgreSQL จริง**
+- [x] **`T1.3` ย้ายโควตาสแกนฟรี 3 ครั้ง (`freeScansUsed`) และสถานะแพ็กเกจลง PostgreSQL จริง** *(เสร็จแล้ว — ตัดโควตาแบบ Atomic SQL ใน `workspaces.free_scans_used` และปลดล็อกเมื่ออัปเกรด)*
   - อัปเดต `apps/web/src/lib/member-session.ts` และ `/api/trial-scan` ให้อ่าน-ตัดโควตาจากคอลัมน์ `workspaces.free_scans_used` และเช็กวันหมดอายุตั๋ว 30 วัน (`workspaces.pass_expires_at`) จาก DB จริง
   - ถ้าบัญชีอัปเกรดเป็น `personal` (`199฿`), `pro` (`990฿`) หรือ `agency` (`2,490฿`) แล้ว ให้ปลดล็อกดูโพสต์ในกล่องสแกนครบทุกใบโดยไม่เบลอ
 - [ ] **`T1.4` แสดงโปรไฟล์สมาชิกและสถานะแพ็กเกจจริงบน Sidebar ของ `/dashboard`**

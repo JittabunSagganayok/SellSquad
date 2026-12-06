@@ -1,14 +1,29 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  createSellSquadAuth,
+  ensureDefaultWorkspaceForUser,
+  getMemberBySessionToken,
+} from "@sellsquad/auth";
 import { FREE_TRIAL_PLAN } from "@sellsquad/billing/plans";
+import {
+  getDb,
+  isDatabaseConfigured,
+  sessions,
+  workspaces,
+} from "@sellsquad/db";
+import { and, eq, lt, sql } from "drizzle-orm";
 
 export const MEMBER_COOKIE_NAME = "sellscout_member";
 export const MAX_FREE_SCANS = FREE_TRIAL_PLAN.freeLiveScansTotal; // 3
 
 export interface MemberSessionPayload {
   memberId: string;
+  userId?: string;
+  workspaceId?: string;
+  sessionToken?: string;
   name: string;
   contact: string;
-  provider: "line" | "google" | "phone";
+  provider: "line" | "google" | "phone" | "email";
   createdAt: number;
 }
 
@@ -70,26 +85,125 @@ export function decodeMemberCookie(
   }
 }
 
+export function isPlanPaidActive(workspace: {
+  planTier: string;
+  passExpiresAt: Date | null;
+}): boolean {
+  if (workspace.planTier === "pro" || workspace.planTier === "agency") {
+    return true;
+  }
+  if (workspace.planTier === "personal") {
+    if (!workspace.passExpiresAt) return true;
+    return workspace.passExpiresAt.getTime() > Date.now();
+  }
+  return false;
+}
+
 export async function getCurrentMemberSession(): Promise<{
   member: MemberSessionPayload | null;
+  workspace: {
+    id: string;
+    name: string;
+    planTier: string;
+    freeScansUsed: number;
+    creditBalance: number;
+    passExpiresAt: Date | null;
+  } | null;
+  isPaidPlan: boolean;
   scansUsed: number;
   scansRemaining: number;
 }> {
-  const { cookies } = await import("next/headers");
+  const { cookies, headers } = await import("next/headers");
   const jar = await cookies();
   const raw = jar.get(MEMBER_COOKIE_NAME)?.value;
-  const member = decodeMemberCookie(raw);
-  if (!member) {
+  const decoded = decodeMemberCookie(raw);
+
+  // 1. Check DB-backed session token from signed cookie on Neon PostgreSQL
+  if (decoded?.sessionToken && isDatabaseConfigured()) {
+    const dbMember = await getMemberBySessionToken(decoded.sessionToken);
+    if (dbMember) {
+      const ws = dbMember.workspace;
+      const paid = isPlanPaidActive(ws);
+      const used = ws.freeScansUsed;
+      return {
+        member: {
+          ...decoded,
+          userId: dbMember.user.id,
+          workspaceId: ws.id,
+          name: dbMember.user.name,
+        },
+        workspace: {
+          id: ws.id,
+          name: ws.name,
+          planTier: ws.planTier,
+          freeScansUsed: ws.freeScansUsed,
+          creditBalance: ws.creditBalance,
+          passExpiresAt: ws.passExpiresAt,
+        },
+        isPaidPlan: paid,
+        scansUsed: used,
+        scansRemaining: paid ? 999 : Math.max(0, MAX_FREE_SCANS - used),
+      };
+    }
+  }
+
+  // 2. Also support native Better Auth session cookies (from LINE Login / Google OAuth / Email)
+  if (isDatabaseConfigured()) {
+    try {
+      const reqHeaders = await headers();
+      const auth = createSellSquadAuth();
+      const baSession = await auth.api.getSession({ headers: reqHeaders });
+      if (baSession?.user) {
+        const { workspace: ws } = await ensureDefaultWorkspaceForUser({
+          userId: baSession.user.id,
+          name: baSession.user.name || "SellScout Member",
+        });
+        const paid = isPlanPaidActive(ws);
+        const used = ws.freeScansUsed;
+        return {
+          member: {
+            memberId: baSession.user.id,
+            userId: baSession.user.id,
+            workspaceId: ws.id,
+            name: baSession.user.name || "SellScout Member",
+            contact: baSession.user.email,
+            provider: "email",
+            createdAt: Date.now(),
+          },
+          workspace: {
+            id: ws.id,
+            name: ws.name,
+            planTier: ws.planTier,
+            freeScansUsed: ws.freeScansUsed,
+            creditBalance: ws.creditBalance,
+            passExpiresAt: ws.passExpiresAt,
+          },
+          isPaidPlan: paid,
+          scansUsed: used,
+          scansRemaining: paid ? 999 : Math.max(0, MAX_FREE_SCANS - used),
+        };
+      }
+    } catch {
+      // Fall through if no Better Auth session cookie
+    }
+  }
+
+  // 3. Fallback when running offline without PostgreSQL
+  if (!decoded) {
     return {
       member: null,
+      workspace: null,
+      isPaidPlan: false,
       scansUsed: 0,
       scansRemaining: MAX_FREE_SCANS,
     };
   }
 
-  const used = scansUsedStore.get(member.memberId) ?? 0;
+  const used = scansUsedStore.get(decoded.memberId) ?? 0;
   return {
-    member,
+    member: decoded,
+    workspace: null,
+    isPaidPlan: false,
     scansUsed: used,
     scansRemaining: Math.max(0, MAX_FREE_SCANS - used),
   };
@@ -98,25 +212,31 @@ export async function getCurrentMemberSession(): Promise<{
 export function createNewMemberPayload(params: {
   name?: string;
   contact?: string;
-  provider?: "line" | "google" | "phone";
+  provider?: "line" | "google" | "phone" | "email";
+  userId?: string;
+  workspaceId?: string;
+  sessionToken?: string;
 }): MemberSessionPayload {
   const provider = params.provider ?? "line";
   const cleanContact = params.contact?.trim() || "LINE Verified Member";
   const cleanName =
     params.name?.trim() ||
     (provider === "line" ? "สมาชิก LINE" : "สมาชิก SellScout");
-  // Deterministic ID per contact so signing out & signing back in with the same account preserves quota!
   const deterministicKey = `${provider}:${cleanContact.toLowerCase()}:${cleanName.toLowerCase()}`;
   const memberId =
-    params.contact?.trim() || params.name?.trim()
+    params.userId ??
+    (params.contact?.trim() || params.name?.trim()
       ? createHmac("sha256", getSigningSecret())
           .update(deterministicKey)
           .digest("hex")
           .slice(0, 24)
-      : randomUUID();
+      : randomUUID());
 
   return {
     memberId,
+    userId: params.userId,
+    workspaceId: params.workspaceId,
+    sessionToken: params.sessionToken,
     name: cleanName,
     contact: cleanContact,
     provider,
@@ -124,6 +244,9 @@ export function createNewMemberPayload(params: {
   };
 }
 
+/**
+ * Synchronous in-memory quota consumer (kept for standalone unit tests).
+ */
 export function consumeOneFreeScan(memberId: string): {
   allowed: boolean;
   scansUsed: number;
@@ -144,4 +267,64 @@ export function consumeOneFreeScan(memberId: string): {
     scansUsed: next,
     scansRemaining: Math.max(0, MAX_FREE_SCANS - next),
   };
+}
+
+/**
+ * Atomic PostgreSQL quota consumer on `workspaces.free_scans_used` (with offline fallback).
+ */
+export async function consumeWorkspaceFreeScan(params: {
+  memberId: string;
+  workspaceId?: string;
+  isPaidPlan?: boolean;
+}): Promise<{
+  allowed: boolean;
+  scansUsed: number;
+  scansRemaining: number;
+}> {
+  if (params.isPaidPlan) {
+    return { allowed: true, scansUsed: 0, scansRemaining: 999 };
+  }
+
+  if (params.workspaceId && isDatabaseConfigured()) {
+    const db = getDb();
+    const [updated] = await db
+      .update(workspaces)
+      .set({
+        freeScansUsed: sql`${workspaces.freeScansUsed} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(workspaces.id, params.workspaceId),
+          lt(workspaces.freeScansUsed, MAX_FREE_SCANS),
+        ),
+      )
+      .returning({ freeScansUsed: workspaces.freeScansUsed });
+
+    if (!updated) {
+      return {
+        allowed: false,
+        scansUsed: MAX_FREE_SCANS,
+        scansRemaining: 0,
+      };
+    }
+
+    return {
+      allowed: true,
+      scansUsed: updated.freeScansUsed,
+      scansRemaining: Math.max(0, MAX_FREE_SCANS - updated.freeScansUsed),
+    };
+  }
+
+  return consumeOneFreeScan(params.memberId);
+}
+
+export async function revokeMemberSessionToken(sessionToken?: string) {
+  if (!sessionToken || !isDatabaseConfigured()) return;
+  try {
+    const db = getDb();
+    await db.delete(sessions).where(eq(sessions.token, sessionToken));
+  } catch {
+    // Ignore cleanup errors
+  }
 }

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import {
-  consumeOneFreeScan,
+  consumeWorkspaceFreeScan,
   getCurrentMemberSession,
   MAX_FREE_SCANS,
 } from "@/lib/member-session";
@@ -135,8 +135,9 @@ function buildFallbackCandidates(keyword: string): RawCandidatePost[] {
 }
 
 export async function POST(request: Request) {
-  // 1. Strict Member Auth Gate
-  const { member, scansRemaining } = await getCurrentMemberSession();
+  // 1. Strict Member Auth Gate (Backed by Neon PostgreSQL users + workspaces)
+  const { member, workspace, isPaidPlan, scansRemaining } =
+    await getCurrentMemberSession();
   if (!member) {
     return NextResponse.json(
       {
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (scansRemaining <= 0) {
+  if (!isPaidPlan && scansRemaining <= 0) {
     return NextResponse.json(
       {
         ok: false,
@@ -174,8 +175,12 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Consume 1 of 3 free member scans
-  const quota = consumeOneFreeScan(member.memberId);
+  // 2. Atomically consume 1 of 3 free member scans in Neon PostgreSQL (`workspaces.free_scans_used`)
+  const quota = await consumeWorkspaceFreeScan({
+    memberId: member.memberId,
+    workspaceId: workspace?.id ?? member.workspaceId,
+    isPaidPlan,
+  });
   if (!quota.allowed) {
     return NextResponse.json(
       {
@@ -211,13 +216,16 @@ export async function POST(request: Request) {
     }
   }
 
-  const unlockCount = FREE_TRIAL_PLAN.unlockedResultsPerScan; // 2 unlocked
-  const topTwo = mergedPool.slice(0, unlockCount);
-  const restLocked = mergedPool.slice(unlockCount, 6);
+  // Paid workspaces (`personal` 199฿ / `pro` 990฿ / `agency` 2,490฿) unlock ALL results!
+  const unlockCount = isPaidPlan
+    ? mergedPool.length
+    : FREE_TRIAL_PLAN.unlockedResultsPerScan; // 2 unlocked for free_trial
+  const topUnlocked = mergedPool.slice(0, unlockCount);
+  const restLocked = isPaidPlan ? [] : mergedPool.slice(unlockCount, 6);
 
-  // Score & draft natural Thai reply for the 2 unlocked leads
+  // Score & draft natural Thai reply for unlocked leads
   const unlockedLeads = await Promise.all(
-    topTwo.map(async (item, idx) => {
+    topUnlocked.map(async (item, idx) => {
       const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
         productName: cleanQuery,
         category: "สินค้า/บริการตรงสเปก",

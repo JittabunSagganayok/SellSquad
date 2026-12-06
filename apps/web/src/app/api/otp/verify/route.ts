@@ -1,3 +1,4 @@
+import { getCurrentMemberSession } from "@/lib/member-session";
 import { verifyThaiPhoneOtpAndClaimTrial } from "@sellsquad/auth";
 import { isDatabaseConfigured } from "@sellsquad/db";
 import { NextResponse } from "next/server";
@@ -7,8 +8,6 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       phone?: string;
       otp?: string;
-      userId?: string;
-      workspaceId?: string;
     };
 
     if (!body.phone || !body.otp) {
@@ -28,11 +27,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, verified: true, balanceAfter: 1 });
     }
 
+    const { member, workspace } = await getCurrentMemberSession();
+    if (!member?.userId || !workspace?.id) {
+      return NextResponse.json(
+        { error: "เซสชันหมดอายุ กรุณากดขอรหัส OTP ใหม่อีกครั้ง" },
+        { status: 401 },
+      );
+    }
+
     const result = await verifyThaiPhoneOtpAndClaimTrial({
-      userId: body.userId ?? "demo-user",
-      workspaceId: body.workspaceId ?? "00000000-0000-0000-0000-000000000000",
+      userId: member.userId,
+      workspaceId: workspace.id,
       rawPhone: body.phone,
       otpCode: body.otp,
+      lineUserId: member.contact || member.userId,
     });
 
     return NextResponse.json({ ok: true, ...result });
