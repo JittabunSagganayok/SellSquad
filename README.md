@@ -9,6 +9,7 @@
 📚 **เอกสารหลักในโปรเจกต์:**
 - [AGENTS.md](./AGENTS.md) — กฎเหล็กสถาปัตยกรรมและขอบเขต MVP 1 / MVP 2 (AI อ่านไฟล์นี้อัตโนมัติ)
 - [mvp1_local_sprint_plan.md](./mvp1_local_sprint_plan.md) — ตารางงานราย Sprint, Checklist ละเอียด และ Deadline ปิดจบ MVP 1 บนเครื่อง Local 100%
+- [production_launch_checklist.md](./production_launch_checklist.md) — **Checklist สิ่งที่ต้องเปลี่ยนตอนขึ้น Production จริง** (แก้ Callback URL จาก `localhost`, Publish Google/LINE, คีย์ `.env` จริง, Webhook ฯลฯ)
 - [pricing_and_plg_strategy.md](./pricing_and_plg_strategy.md) — แผนราคาใหม่ (`0฿ ทดลองสแกนฟรี 3 ครั้ง` / `199฿ บุคคลทั่วไป` / `990฿ ร้านค้ามีเพจ` / `2,490฿ Agency`) และการคำนวณกำไรต่อแพ็กเกจ
 - [test_cases_and_qa_plan.md](./test_cases_and_qa_plan.md) — ตาราง Test Cases ทั้ง 30 ข้อ และคู่มือรัน Automated Tests (`test:unit`, `test:e2e`, `test:all`)
 - [mvp_roadmap_and_gtm.md](./mvp_roadmap_and_gtm.md) — แผนแยกเฟส MVP 1 vs MVP 2, วิเคราะห์กลุ่มลูกค้า, Use Case ยอดนิยม และแผนยิง Ads
