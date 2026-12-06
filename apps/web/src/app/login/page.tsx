@@ -45,11 +45,11 @@ export default function LoginPage() {
     try {
       // If real LINE / Google OAuth client IDs are configured in .env.local, trigger real Better Auth OAuth redirect
       if (provider === "line" && oauthStatus.line) {
-        const res = await fetch("/api/auth/sign-in/oauth2", {
+        const res = await fetch("/api/auth/sign-in/social", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            providerId: "line",
+            provider: "line",
             callbackURL: "/dashboard",
           }),
         });

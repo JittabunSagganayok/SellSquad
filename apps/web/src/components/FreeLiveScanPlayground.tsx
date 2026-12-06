@@ -51,6 +51,7 @@ const PRESET_EXAMPLES = [
 export function FreeLiveScanPlayground() {
   const [query, setQuery] = useState("Rolex Submariner มือสอง");
   const [member, setMember] = useState<MemberInfo | null>(null);
+  const [oauthLineEnabled, setOauthLineEnabled] = useState(false);
   const [scansRemaining, setScansRemaining] = useState<number>(3);
   const [scansMax, setScansMax] = useState<number>(3);
 
@@ -76,10 +77,14 @@ export function FreeLiveScanPlayground() {
       .then(
         (data: {
           authenticated?: boolean;
+          oauthConfigured?: { line?: boolean; google?: boolean };
           member?: MemberInfo;
           scansRemaining?: number;
           scansMax?: number;
         }) => {
+          if (data.oauthConfigured?.line) {
+            setOauthLineEnabled(true);
+          }
           if (data.authenticated && data.member) {
             setMember(data.member);
           }
@@ -167,6 +172,23 @@ export function FreeLiveScanPlayground() {
   async function handleQuickMemberSignIn(provider: "line" | "google") {
     setAuthSubmitting(true);
     try {
+      // Redirect to real LINE Login OAuth when configured
+      if (provider === "line" && oauthLineEnabled) {
+        const oauthRes = await fetch("/api/auth/sign-in/social", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: "line",
+            callbackURL: "/#try-scan",
+          }),
+        });
+        const oauthData = (await oauthRes.json()) as { url?: string };
+        if (oauthData.url) {
+          window.location.href = oauthData.url;
+          return;
+        }
+      }
+
       const res = await fetch("/api/member/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
