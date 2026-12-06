@@ -56,8 +56,8 @@ export function FreeLiveScanPlayground() {
   const [scansMax, setScansMax] = useState<number>(3);
 
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [signupName, setSignupName] = useState("");
-  const [signupContact, setSignupContact] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [authErrorMsg, setAuthErrorMsg] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [scanning, setScanning] = useState(false);
@@ -72,6 +72,9 @@ export function FreeLiveScanPlayground() {
   } | null>(null);
 
   useEffect(() => {
+    // Sync pending newsletter email if user just returned from LINE Login
+    fetch("/api/member/email").catch(() => {});
+
     fetch("/api/member/session")
       .then((r) => r.json())
       .then(
@@ -170,8 +173,21 @@ export function FreeLiveScanPlayground() {
   }
 
   async function handleQuickMemberSignIn(provider: "line" | "google") {
+    setAuthErrorMsg(null);
+    const cleanEmail = signupEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบ");
+      return;
+    }
+
     setAuthSubmitting(true);
     try {
+      await fetch("/api/member/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+
       // Redirect to real LINE Login OAuth when configured
       if (provider === "line" && oauthLineEnabled) {
         const oauthRes = await fetch("/api/auth/sign-in/social", {
@@ -194,10 +210,8 @@ export function FreeLiveScanPlayground() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider,
-          name:
-            signupName.trim() ||
-            (provider === "line" ? "สมาชิก LINE" : "สมาชิก Google"),
-          contact: signupContact.trim() || `${provider}-member`,
+          name: cleanEmail.split("@")[0] || "สมาชิก SellScout",
+          contact: cleanEmail,
         }),
       });
       const data = (await res.json()) as {
@@ -372,45 +386,38 @@ export function FreeLiveScanPlayground() {
               </button>
             </div>
 
-            {!oauthLineEnabled && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  อีเมลสำหรับติดตามข่าวสารและอัปเดต <span className="text-rose-500">*</span>
+                </label>
                 <input
-                  type="text"
-                  value={signupName}
-                  onChange={(e) => setSignupName(e.target.value)}
-                  placeholder="ชื่อเล่น / ชื่อร้านของคุณ (โหมดทดสอบ)"
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
-                />
-                <input
-                  type="text"
-                  value={signupContact}
-                  onChange={(e) => setSignupContact(e.target.value)}
-                  placeholder="LINE ID หรือเบอร์โทร (โหมดทดสอบ)"
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
+                  type="email"
+                  required
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-400"
                 />
               </div>
-            )}
 
-            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-              <button
-                type="button"
-                disabled={authSubmitting}
-                onClick={() => handleQuickMemberSignIn("line")}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
-              >
-                <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
-                เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
-              </button>
-              {!oauthLineEnabled && (
+              {authErrorMsg && (
+                <p className="rounded-lg bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-700">
+                  {authErrorMsg}
+                </p>
+              )}
+
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <button
                   type="button"
                   disabled={authSubmitting}
-                  onClick={() => handleQuickMemberSignIn("google")}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                  onClick={() => handleQuickMemberSignIn("line")}
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
                 >
-                  ดำเนินการต่อด้วยบัญชี Google
+                  <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
+                  เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
                 </button>
-              )}
+              </div>
             </div>
           </div>
         )}

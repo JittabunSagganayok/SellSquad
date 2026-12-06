@@ -9,6 +9,7 @@ import {
   getDb,
   isDatabaseConfigured,
   sessions,
+  users,
   workspaces,
 } from "@sellsquad/db";
 import { and, eq, lt, sql } from "drizzle-orm";
@@ -154,6 +155,20 @@ export async function getCurrentMemberSession(): Promise<{
       const auth = createSellSquadAuth();
       const baSession = await auth.api.getSession({ headers: reqHeaders });
       if (baSession?.user) {
+        const pendingEmail = jar.get("sellscout_pending_email")?.value?.trim();
+        let resolvedEmail = baSession.user.email;
+        if (pendingEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pendingEmail)) {
+          try {
+            const db = getDb();
+            await db
+              .update(users)
+              .set({ email: pendingEmail, updatedAt: new Date() })
+              .where(eq(users.id, baSession.user.id));
+            resolvedEmail = pendingEmail;
+          } catch {
+            // Ignore if duplicate email
+          }
+        }
         const { workspace: ws } = await ensureDefaultWorkspaceForUser({
           userId: baSession.user.id,
           name: baSession.user.name || "SellScout Member",
@@ -166,8 +181,8 @@ export async function getCurrentMemberSession(): Promise<{
             userId: baSession.user.id,
             workspaceId: ws.id,
             name: baSession.user.name || "SellScout Member",
-            contact: baSession.user.email,
-            provider: "email",
+            contact: resolvedEmail,
+            provider: "line",
             createdAt: Date.now(),
           },
           workspace: {

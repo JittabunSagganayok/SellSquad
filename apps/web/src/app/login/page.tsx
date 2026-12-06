@@ -2,26 +2,20 @@
 
 import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import { LineLogo } from "@/components/SocialLogos";
-import { ArrowRight, CheckCircle2, Loader2, Phone, ShieldCheck } from "lucide-react";
+import { ArrowRight, Loader2, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [displayName, setDisplayName] = useState("");
-  const [emailOrLineId, setEmailOrLineId] = useState("");
+  const [email, setEmail] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [oauthStatus, setOauthStatus] = useState<{
     line: boolean;
     google: boolean;
   }>({ line: false, google: false });
-
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/member/session")
@@ -38,12 +32,23 @@ export default function LoginPage() {
       .catch(() => {});
   }, []);
 
-  async function handleMemberSignIn(provider: "line" | "google" | "email") {
-    setSigningIn(true);
-    setStatusMessage(null);
+  async function handleMemberSignIn(provider: "line" | "google") {
+    setErrorMsg(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบ");
+      return;
+    }
 
+    setSigningIn(true);
     try {
-      // If real LINE / Google OAuth client IDs are configured in .env.local, trigger real Better Auth OAuth redirect
+      // Save required email for news/updates before OAuth redirect
+      await fetch("/api/member/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+
       if (provider === "line" && oauthStatus.line) {
         const res = await fetch("/api/auth/sign-in/social", {
           method: "POST",
@@ -76,22 +81,14 @@ export default function LoginPage() {
         }
       }
 
-      // Persist real User + Session + Default Workspace directly in Neon PostgreSQL
+      // Local fallback if OAuth keys are absent
       const res = await fetch("/api/member/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider,
-          name:
-            displayName.trim() ||
-            (provider === "line"
-              ? "สมาชิก LINE"
-              : provider === "google"
-                ? "สมาชิก Google"
-                : "สมาชิก SellScout"),
-          contact:
-            emailOrLineId.trim() ||
-            `${provider}.${displayName.trim() || "member"}`,
+          name: cleanEmail.split("@")[0] || "สมาชิก SellScout",
+          contact: cleanEmail,
         }),
       });
 
@@ -102,49 +99,6 @@ export default function LoginPage() {
       }
     } finally {
       setSigningIn(false);
-    }
-  }
-
-  async function handleRequestOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setStatusMessage(null);
-    const res = await fetch("/api/otp/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone }),
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      devPreviewOtp?: string;
-      error?: string;
-    };
-    if (data.ok) {
-      setOtpSent(true);
-      setDevOtpHint(data.devPreviewOtp ?? null);
-      setStatusMessage("ส่งรหัส OTP ไปยังเบอร์มือถือเรียบร้อยแล้ว");
-    } else {
-      setStatusMessage(data.error ?? "ไม่สามารถส่ง OTP ได้");
-    }
-  }
-
-  async function handleVerifyOtp(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/otp/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, otp }),
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      balanceAfter?: number;
-      error?: string;
-    };
-    if (data.ok) {
-      setStatusMessage(
-        `ยืนยันเบอร์สำเร็จ! บันทึกลงฐานข้อมูลเรียบร้อย (คงเหลือ ${data.balanceAfter ?? 1} เครดิต)`,
-      );
-    } else {
-      setStatusMessage(data.error ?? "รหัส OTP ไม่ถูกต้อง");
     }
   }
 
@@ -167,34 +121,46 @@ export default function LoginPage() {
           สมัครสมาชิก / เข้าสู่ระบบ
         </h1>
         <p className="font-body mt-1.5 text-sm text-slate-500">
-          เข้าสู่ระบบด้วย LINE ใน 1 คลิก เพื่อสร้างพื้นที่ทำงานของคุณและรับสิทธิ์ทดลองสแกนหาคนซื้อฟรี 3 ครั้ง
+          กรอกอีเมลสำหรับรับข่าวสารอัปเดต แล้วกดเข้าสู่ระบบด้วย LINE เพื่อรับสิทธิ์ทดลองสแกนหาคนซื้อฟรี 3 ครั้ง
         </p>
 
-        {/* Show clean 1-click OAuth when LINE/Google is configured; only show dev inputs if no OAuth keys exist */}
-        {!oauthStatus.line && !oauthStatus.google && (
-          <div className="mt-5 space-y-2.5">
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="ชื่อเล่น หรือชื่อร้านของคุณ (โหมดทดสอบ)"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-            />
-            <input
-              type="text"
-              value={emailOrLineId}
-              onChange={(e) => setEmailOrLineId(e.target.value)}
-              placeholder="อีเมล หรือ LINE ID (โหมดทดสอบ)"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-            />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleMemberSignIn("line");
+          }}
+          className="mt-6 space-y-4"
+        >
+          <div>
+            <label
+              htmlFor="member-email"
+              className="block text-xs font-bold text-slate-700"
+            >
+              อีเมลสำหรับติดตามข่าวสารและอัปเดต <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative mt-1.5">
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="member-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-slate-200 py-3 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-sky-400"
+              />
+            </div>
           </div>
-        )}
 
-        <div className="mt-6 space-y-2.5">
+          {errorMsg && (
+            <p className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
+              {errorMsg}
+            </p>
+          )}
+
           <button
-            type="button"
+            type="submit"
             disabled={signingIn}
-            onClick={() => handleMemberSignIn("line")}
             className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-[#06C755] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105 disabled:opacity-60"
           >
             {signingIn ? (
@@ -216,71 +182,12 @@ export default function LoginPage() {
               ดำเนินการต่อด้วยบัญชี Google
             </button>
           )}
-        </div>
+        </form>
 
-        {/* Step 2: Thai Phone OTP Verification Guard */}
-        <div className="mt-7 border-t border-slate-100 pt-6">
-          <div className="flex items-center gap-2 text-xs font-bold text-sky-700">
-            <Phone className="h-4 w-4" />
-            ยืนยันเบอร์มือถือไทยเพิ่มเติม (ป้องกันการใช้สิทธิ์ซ้ำ)
-          </div>
-
-          {!otpSent ? (
-            <form onSubmit={handleRequestOtp} className="mt-3 flex gap-2">
-              <input
-                type="tel"
-                required
-                placeholder="0812345678"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-              />
-              <button
-                type="submit"
-                className="cursor-pointer rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                ขอรหัส OTP
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="mt-3 space-y-2.5">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  placeholder="รหัส OTP 6 หลัก"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tracking-widest outline-none focus:border-sky-400"
-                />
-                <button
-                  type="submit"
-                  className="cursor-pointer rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white"
-                >
-                  ยืนยันเบอร์
-                </button>
-              </div>
-              {devOtpHint && (
-                <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
-                  โหมดทดสอบในเครื่อง — รหัส OTP คือ: <strong>{devOtpHint}</strong>
-                </p>
-              )}
-            </form>
-          )}
-
-          {statusMessage && (
-            <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {statusMessage}
-            </p>
-          )}
-
-          <p className="mt-4 flex items-center gap-1.5 text-[11px] text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            ข้อมูลผู้ใช้และโควตาถูกบันทึกถาวรลงฐานข้อมูล PostgreSQL
-          </p>
-        </div>
+        <p className="mt-5 flex items-center gap-1.5 text-[11px] text-slate-400">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          ยืนยันตัวตนผ่าน LINE จริง · ข้อมูลสมาชิกและโควตาบันทึกถาวรบน PostgreSQL
+        </p>
       </div>
     </div>
   );
