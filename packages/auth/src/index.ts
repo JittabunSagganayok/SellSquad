@@ -292,6 +292,12 @@ export function createSellSquadAuth() {
     emailAndPassword: {
       enabled: true,
     },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google", "line"],
+      },
+    },
     databaseHooks: {
       user: {
         create: {
