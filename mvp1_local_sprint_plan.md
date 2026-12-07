@@ -40,7 +40,7 @@
 ### 🔍 Sprint 2: แคมเปญจริง + เรดาร์ดูดโพสต์ลงถาดลูกค้า + แจ้งเตือน LINE จริง (`Live Social Radar`)
 **📅 กำหนดเสร็จ (Deadline): วันอาทิตย์ที่ 13 ธ.ค. 2026**
 
-- [ ] **`T2.1` เชื่อมหน้าสร้าง/แก้ไขแคมเปญ (`/dashboard/campaigns/new`) กับ DB จริง + กฎกั้นแพ็กเกจ**
+- [x] **`T2.1` เชื่อมหน้าสร้าง/แก้ไขแคมเปญ (`/dashboard/campaigns/new`) กับ DB จริง + กฎกั้นแพ็กเกจ** *(เสร็จแล้ว — เชื่อม `GET / POST / PATCH / DELETE /api/campaigns` และ `/api/campaigns/[id]` กับตาราง `campaigns` บน Neon พร้อมบังคับ Feature Fence ครบทั้ง 4 แพ็กเกจและตัวนับสลับสินค้า 3 ครั้ง)*
   - บันทึกและดึงรายการแคมเปญจริงผ่าน `GET / POST / PATCH / DELETE /api/campaigns`
   - บังคับใช้ **Feature Fence** ฝั่ง Backend:
     - `free_trial`: บังคับอัปเกรดก่อนเปิดบอทเฝ้าแคมเปญอัตโนมัติ

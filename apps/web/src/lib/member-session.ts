@@ -108,6 +108,7 @@ export async function getCurrentMemberSession(): Promise<{
     name: string;
     planTier: string;
     freeScansUsed: number;
+    campaignSwitchesUsed: number;
     creditBalance: number;
     passExpiresAt: Date | null;
   } | null;
@@ -141,6 +142,7 @@ export async function getCurrentMemberSession(): Promise<{
           name: ws.name,
           planTier: ws.planTier,
           freeScansUsed: ws.freeScansUsed,
+          campaignSwitchesUsed: ws.campaignSwitchesUsed ?? 0,
           creditBalance: ws.creditBalance,
           passExpiresAt: ws.passExpiresAt,
         },
@@ -194,6 +196,7 @@ export async function getCurrentMemberSession(): Promise<{
             name: ws.name,
             planTier: ws.planTier,
             freeScansUsed: ws.freeScansUsed,
+            campaignSwitchesUsed: ws.campaignSwitchesUsed ?? 0,
             creditBalance: ws.creditBalance,
             passExpiresAt: ws.passExpiresAt,
           },

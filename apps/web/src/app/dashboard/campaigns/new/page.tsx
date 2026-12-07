@@ -1,81 +1,593 @@
 "use client";
 
-import { CheckCircle2, Save, Sparkles } from "lucide-react";
-import { useState } from "react";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Edit3,
+  Lock,
+  Plus,
+  Power,
+  Radar,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export default function NewCampaignPage() {
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+interface CampaignRecord {
+  id: string;
+  productName: string;
+  category: string;
+  uspHighlights: string;
+  icpPersona: string;
+  competitors: string[];
+  keywords: string[];
+  negativeKeywords: string[];
+  targetGroupUrls: string[];
+  defaultTone: "user_review" | "expert_guru" | "polite_admin";
+  politeParticle: string;
+  contactCtaText: string | null;
+  radarEnabled: boolean;
+  pollIntervalMinutes: number;
+  minAlertScore: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PlanLimitsInfo {
+  effectiveTier: "free_trial" | "personal" | "pro" | "agency";
+  rawPlanTier: string;
+  passExpired: boolean;
+  planLabelTh: string;
+  canEnableAutoRadar: boolean;
+  maxCampaigns: number;
+  campaignsUsed: number;
+  campaignsRemaining: number;
+  maxDeepGroups: number;
+  pollIntervalMinutes: number;
+  maxProductSwitches: number | null;
+  productSwitchesUsed: number;
+  productSwitchesRemaining: number | null;
+}
+
+const DEFAULT_FORM = {
+  productName: "",
+  category: "สกินแคร์ / ความงาม",
+  uspHighlights: "",
+  icpPersona: "",
+  competitors: "",
+  keywords: "",
+  negativeKeywords: "มือสอง, ส่งต่อ, รับตัวแทน, พร้อมส่ง",
+  targetGroupUrls: "",
+  defaultTone: "user_review" as
+    | "user_review"
+    | "expert_guru"
+    | "polite_admin",
+  politeParticle: "ค่ะ",
+  contactCtaText: "",
+  minAlertScore: 75,
+};
+
+const UPGRADE_ERROR_CODES = new Set([
+  "UPGRADE_REQUIRED",
+  "DEEP_GROUPS_NOT_ALLOWED",
+  "DEEP_GROUPS_LIMIT_EXCEEDED",
+  "MAX_CAMPAIGNS_REACHED",
+  "PRODUCT_SWITCH_LIMIT_REACHED",
+]);
+
+export default function CampaignManagementPage() {
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
+  const [planLimits, setPlanLimits] = useState<PlanLimitsInfo | null>(null);
+  const [loadingList, setLoadingList] = useState(true);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    productName: "",
-    category: "สกินแคร์ / ความงาม",
-    uspHighlights: "",
-    icpPersona: "",
-    competitors: "",
-    keywords: "",
-    negativeKeywords: "มือสอง, ส่งต่อ, รับตัวแทน, พร้อมส่ง",
-    targetGroupUrls: "",
-    defaultTone: "user_review",
-    politeParticle: "ค่ะ",
-    contactCtaText: "",
-    minAlertScore: 75,
-  });
+  const [busyCampaignId, setBusyCampaignId] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    message: string;
+    needsUpgrade: boolean;
+  } | null>(null);
+
+  const [form, setForm] = useState(DEFAULT_FORM);
+
+  const loadCampaigns = useCallback(async () => {
+    setLoadingList(true);
+    try {
+      const res = await fetch("/api/campaigns", { cache: "no-store" });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        campaigns?: CampaignRecord[];
+        planLimits?: PlanLimitsInfo;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถโหลดรายการแคมเปญได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+      } else {
+        setCampaigns(data.campaigns ?? []);
+        setPlanLimits(data.planLimits ?? null);
+      }
+    } catch {
+      setErrorState({
+        message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCampaigns();
+  }, [loadCampaigns]);
+
+  function resetFormToNew() {
+    setEditingId(null);
+    setForm(DEFAULT_FORM);
+    setErrorState(null);
+  }
+
+  function startEditing(item: CampaignRecord) {
+    setEditingId(item.id);
+    setSavedMessage(null);
+    setErrorState(null);
+    setForm({
+      productName: item.productName,
+      category: item.category,
+      uspHighlights: item.uspHighlights,
+      icpPersona: item.icpPersona,
+      competitors: item.competitors.join(", "),
+      keywords: item.keywords.join(", "),
+      negativeKeywords: item.negativeKeywords.join(", "),
+      targetGroupUrls: item.targetGroupUrls.join("\n"),
+      defaultTone: item.defaultTone,
+      politeParticle: item.politeParticle,
+      contactCtaText: item.contactCtaText ?? "",
+      minAlertScore: item.minAlertScore,
+    });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function submitCampaign(
+    e: React.FormEvent,
+    overrideRadarEnabled?: boolean,
+  ) {
     e.preventDefault();
     setSubmitting(true);
     setSavedMessage(null);
+    setErrorState(null);
 
-    const res = await fetch("/api/campaigns", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        competitors: form.competitors
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        keywords: form.keywords
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        negativeKeywords: form.negativeKeywords
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        targetGroupUrls: form.targetGroupUrls
-          .split(/\r?\n|,/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }),
-    });
+    const parsedGroupUrls = form.targetGroupUrls
+      .split(/\r?\n|,/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    const data = (await res.json()) as { ok?: boolean; message?: string };
-    setSubmitting(false);
-    setSavedMessage(
-      data.message ?? "บันทึกแคมเปญสินค้าและเริ่มเปิดเรดาร์หาลูกค้าเรียบร้อยแล้ว!",
-    );
+    const payload = {
+      productName: form.productName.trim(),
+      category: form.category.trim(),
+      uspHighlights: form.uspHighlights.trim(),
+      icpPersona: form.icpPersona.trim(),
+      competitors: form.competitors
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      keywords: form.keywords
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      negativeKeywords: form.negativeKeywords
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      targetGroupUrls: parsedGroupUrls,
+      defaultTone: form.defaultTone,
+      politeParticle: form.politeParticle,
+      contactCtaText: form.contactCtaText.trim(),
+      minAlertScore: Number(form.minAlertScore) || 75,
+      ...(overrideRadarEnabled !== undefined
+        ? { radarEnabled: overrideRadarEnabled }
+        : editingId
+          ? {}
+          : { radarEnabled: Boolean(planLimits?.canEnableAutoRadar) }),
+    };
+
+    try {
+      const endpoint = editingId
+        ? `/api/campaigns/${editingId}`
+        : "/api/campaigns";
+      const method = editingId ? "PATCH" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        campaign?: CampaignRecord;
+        planLimits?: PlanLimitsInfo;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถบันทึกแคมเปญได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      setSavedMessage(
+        data.message ?? "บันทึกข้อมูลแคมเปญสินค้าเรียบร้อยแล้ว",
+      );
+      if (data.planLimits) {
+        setPlanLimits(data.planLimits);
+      }
+      resetFormToNew();
+      await loadCampaigns();
+    } catch {
+      setErrorState({
+        message: "เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
+
+  async function handleToggleRadar(item: CampaignRecord) {
+    setBusyCampaignId(item.id);
+    setSavedMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch(`/api/campaigns/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ radarEnabled: !item.radarEnabled }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        planLimits?: PlanLimitsInfo;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message:
+            data.error ?? "ไม่สามารถเปลี่ยนสถานะบอทเฝ้าแคมเปญอัตโนมัติได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      setSavedMessage(
+        !item.radarEnabled
+          ? `เปิดบอทเรดาร์เฝ้าแคมเปญ "${item.productName}" อัตโนมัติ 24 ชม. แล้ว`
+          : `พักการทำงานบอทเรดาร์ของ "${item.productName}" ชั่วคราวแล้ว`,
+      );
+      await loadCampaigns();
+    } finally {
+      setBusyCampaignId(null);
+    }
+  }
+
+  async function handleDeleteCampaign(item: CampaignRecord) {
+    const switchNotice =
+      planLimits?.effectiveTier === "personal"
+        ? "\n(หมายเหตุ: การลบแคมเปญในแพ็กเกจ Personal Pass จะนับเป็นการใช้สิทธิ์สลับเปลี่ยนสินค้า 1 ครั้ง)"
+        : "";
+
+    const confirmed = window.confirm(
+      `ยืนยันการลบแคมเปญ "${item.productName}" หรือไม่?${switchNotice}`,
+    );
+    if (!confirmed) return;
+
+    setBusyCampaignId(item.id);
+    setSavedMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch(`/api/campaigns/${item.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถลบแคมเปญได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      if (editingId === item.id) {
+        resetFormToNew();
+      }
+      setSavedMessage(data.message ?? `ลบแคมเปญ "${item.productName}" แล้ว`);
+      await loadCampaigns();
+    } finally {
+      setBusyCampaignId(null);
+    }
+  }
+
+  const deepGroupsLocked = (planLimits?.maxDeepGroups ?? 0) === 0;
+  const reachedMaxCampaigns =
+    !editingId &&
+    planLimits !== null &&
+    campaigns.length >= planLimits.maxCampaigns;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
-          <Sparkles className="h-4 w-4" />
-          ตั้งค่าสมองทีมการตลาด AI แบบละเอียด
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
+            <Radar className="h-4 w-4" />
+            ตั้งค่าเรดาร์และสมอง AI คัดกรองลูกค้า
+          </div>
+          <h1 className="mt-1 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
+            จัดการแคมเปญสินค้า
+          </h1>
+          <p className="font-body mt-1 text-sm text-slate-500">
+            กำหนดรายละเอียดสินค้า จุดขาย และคำค้นหา เพื่อให้ SellScout คัดเฉพาะโพสต์คนอยากซื้อจริงและร่างข้อความแนะนำได้อย่างแม่นยำ
+          </p>
         </div>
-        <h1 className="mt-1 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-          สร้างแคมเปญสินค้าใหม่
-        </h1>
-        <p className="font-body mt-1 text-sm text-slate-500">
-          กรอกข้อมูล ICP จุดขาย คู่แข่ง และคำค้นหาให้ครบแต่ละช่อง เพื่อให้เรดาร์คัดโพสต์แม่นยำและเขียนคำตอบป้ายยาได้เหมือนคนจริงที่สุด
-        </p>
+
+        {editingId && (
+          <button
+            type="button"
+            onClick={resetFormToNew}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            สลับกลับโหมดสร้างใหม่
+          </button>
+        )}
       </div>
 
+      {/* Plan Quota & Feature Fence Summary Bar */}
+      {planLimits && (
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-lg bg-sky-50 px-2.5 py-1 font-bold text-sky-700">
+                แพ็กเกจ: {planLimits.planLabelTh}
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                โควตาแคมเปญ: {campaigns.length} / {planLimits.maxCampaigns}
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                {planLimits.canEnableAutoRadar
+                  ? `บอทสแกนอัตโนมัติ: ทุก ${planLimits.pollIntervalMinutes} นาที`
+                  : "บอทเฝ้า 24 ชม.: ปิดอยู่ (เฉพาะแพ็กเกจชำระเงิน)"}
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                เจาะลึกกลุ่ม FB:{" "}
+                {planLimits.maxDeepGroups > 0
+                  ? `สูงสุด ${planLimits.maxDeepGroups} กลุ่ม`
+                  : "เฉพาะ Shop Pro ฿990+"}
+              </span>
+              {planLimits.maxProductSwitches !== null &&
+                planLimits.effectiveTier === "personal" && (
+                  <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
+                    สิทธิ์สลับเปลี่ยนสินค้าคงเหลือ:{" "}
+                    {planLimits.productSwitchesRemaining} /{" "}
+                    {planLimits.maxProductSwitches} ครั้ง
+                  </span>
+                )}
+            </div>
+
+            {planLimits.effectiveTier !== "agency" && (
+              <Link
+                href="/dashboard/billing"
+                className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
+              >
+                อัปเกรดขยายโควตา
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {errorState && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span className="font-medium">{errorState.message}</span>
+          </div>
+          {errorState.needsUpgrade && (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+            >
+              ดูแพ็กเกจอัปเกรด
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {savedMessage && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          {savedMessage}
+        </div>
+      )}
+
+      {/* Existing Saved Campaigns Section */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-800">
+            รายการแคมเปญของคุณ ({campaigns.length})
+          </h2>
+        </div>
+
+        {loadingList ? (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center text-sm text-slate-500">
+            กำลังโหลดรายการแคมเปญ...
+          </div>
+        ) : campaigns.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 p-6 text-center text-sm text-slate-500">
+            ยังไม่มีแคมเปญที่บันทึกไว้ กรอกฟอร์มด้านล่างเพื่อสร้างแคมเปญสินค้าแรกของคุณได้เลย
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            {campaigns.map((item) => {
+              const isBusy = busyCampaignId === item.id;
+              const isEditingThis = editingId === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border bg-white p-5 transition ${
+                    isEditingThis
+                      ? "border-sky-400 ring-2 ring-sky-100"
+                      : "border-slate-200/90"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {item.productName}
+                        </h3>
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                          {item.category}
+                        </span>
+                        {item.radarEnabled ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            บอทเฝ้า 24 ชม. (ทุก {item.pollIntervalMinutes} นาที)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            แคมเปญร่าง / ปิดบอทอัตโนมัติ
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="font-body line-clamp-2 text-xs text-slate-600">
+                        <strong className="text-slate-700">จุดขาย:</strong>{" "}
+                        {item.uspHighlights}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {item.keywords.map((kw) => (
+                          <span
+                            key={kw}
+                            className="rounded-md border border-sky-100 bg-sky-50/70 px-2 py-0.5 text-[11px] font-medium text-sky-800"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                        {item.targetGroupUrls.length > 0 && (
+                          <span className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                            เจาะลึก {item.targetGroupUrls.length} กลุ่ม FB
+                          </span>
+                        )}
+                        <span className="text-[11px] text-slate-400">
+                          · แจ้งเตือนเมื่อคะแนน ≥ {item.minAlertScore}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleRadar(item)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                          item.radarEnabled
+                            ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        }`}
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                        {item.radarEnabled ? "พักบอท 24 ชม." : "เปิดบอท 24 ชม."}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => startEditing(item)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        แก้ไข
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDeleteCampaign(item)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        ลบ
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Create / Edit Form */}
       <form
-        onSubmit={handleSubmit}
+        ref={formRef}
+        onSubmit={(e) => void submitCampaign(e)}
         className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs md:p-8"
       >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {editingId ? "แก้ไขข้อมูลแคมเปญสินค้า" : "สร้างแคมเปญสินค้าใหม่"}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {editingId
+                ? "ปรับปรุงคำค้นหา จุดขาย หรือโทนข้อความของแคมเปญที่เลือก"
+                : reachedMaxCampaigns
+                  ? `คุณใช้โควตาแคมเปญครบ ${planLimits?.maxCampaigns}/${planLimits?.maxCampaigns} แคมเปญแล้ว สามารถกด "แก้ไข" แคมเปญด้านบน หรืออัปเกรดแพ็กเกจเพื่อเพิ่มแคมเปญ`
+                  : "กรอกรายละเอียดแต่ละช่องเพื่อให้ AI วิเคราะห์เจตนาคนซื้อได้แม่นยำที่สุด"}
+            </p>
+          </div>
+
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetFormToNew}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+              ยกเลิกการแก้ไข
+            </button>
+          )}
+        </div>
+
         <div className="grid gap-5 md:grid-cols-2">
           <div>
             <label className="block text-sm font-bold text-slate-800">
@@ -185,7 +697,13 @@ export default function NewCampaignPage() {
             <select
               value={form.defaultTone}
               onChange={(e) =>
-                setForm({ ...form, defaultTone: e.target.value })
+                setForm({
+                  ...form,
+                  defaultTone: e.target.value as
+                    | "user_review"
+                    | "expert_guru"
+                    | "polite_admin",
+                })
               }
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
             >
@@ -214,59 +732,115 @@ export default function NewCampaignPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-slate-800">
-            10. ลิงก์กลุ่ม Facebook ที่ต้องการเจาะลึกเป็นพิเศษ (ตัวเลือกเสริม — เว้นว่างได้)
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-sm font-bold text-slate-800">
+              10. ลิงก์กลุ่ม Facebook ที่ต้องการเจาะลึกเป็นพิเศษ (ตัวเลือกเสริม)
+            </label>
+            {deepGroupsLocked ? (
+              <Link
+                href="/dashboard/billing"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
+              >
+                <Lock className="h-3 w-3" />
+                ปลดล็อกในแพ็กเกจ Shop Pro (฿990)
+              </Link>
+            ) : (
+              <span className="text-xs font-semibold text-sky-700">
+                ใส่ได้สูงสุด {planLimits?.maxDeepGroups} กลุ่ม
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            ค่าเริ่มต้นระบบจะค้นหาโพสต์วงกว้างทั่วโซเชียลให้อัตโนมัติโดยไม่ต้องล็อกอิน แต่หากระบุลิงก์กลุ่ม ระบบจะส่งบอทเจาะลึกเข้าไปเลื่อนดูดโพสต์สดในกลุ่มนั้นเพิ่มให้ด้วย
+            ค่าเริ่มต้นระบบจะค้นหาโพสต์วงกว้างทั่วโซเชียลให้อัตโนมัติโดยไม่ต้องล็อกอิน แต่หากระบุลิงก์กลุ่ม ระบบจะส่งบอทเจาะลึกเข้าไปดึงโพสต์สดในกลุ่มนั้นเพิ่มให้ด้วย
           </p>
           <textarea
             rows={2}
-            placeholder="เช่น https://www.facebook.com/groups/skincarethailand (บรรทัดละ 1 ลิงก์)"
+            disabled={deepGroupsLocked && form.targetGroupUrls.trim() === ""}
+            placeholder={
+              deepGroupsLocked
+                ? "ฟีเจอร์เจาะลึกลิงก์กลุ่ม Facebook เฉพาะสมาชิกแพ็กเกจ Shop Pro (฿990) และ Business (฿2,490)"
+                : "เช่น https://www.facebook.com/groups/skincarethailand (บรรทัดละ 1 ลิงก์)"
+            }
             value={form.targetGroupUrls}
             onChange={(e) =>
               setForm({ ...form, targetGroupUrls: e.target.value })
             }
-            className="font-body mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            className="font-body mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-bold text-slate-800">
-            11. ช่องทางติดต่อท้ายข้อความ (เลือกใส่หรือไม่ใส่ก็ได้)
-          </label>
-          <input
-            placeholder="เช่น พิกัดเพจ ClearSkin Official หรือ LINE @clearskin"
-            value={form.contactCtaText}
-            onChange={(e) =>
-              setForm({ ...form, contactCtaText: e.target.value })
-            }
-            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-          />
+        <div className="grid gap-5 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <label className="block text-sm font-bold text-slate-800">
+              11. ช่องทางติดต่อท้ายข้อความ (เลือกใส่หรือไม่ใส่ก็ได้)
+            </label>
+            <input
+              placeholder="เช่น พิกัดเพจ ClearSkin Official หรือ LINE @clearskin"
+              value={form.contactCtaText}
+              onChange={(e) =>
+                setForm({ ...form, contactCtaText: e.target.value })
+              }
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-slate-800">
+              12. เกณฑ์คะแนนแจ้งเตือน LINE (%)
+            </label>
+            <input
+              type="number"
+              min={10}
+              max={100}
+              value={form.minAlertScore}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  minAlertScore: Number(e.target.value) || 75,
+                })
+              }
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
           <p className="text-xs text-slate-500">
-            แจ้งเตือนเข้า LINE OA ทันทีเมื่อคะแนนโอกาสซื้อ (Intent Score) ≥{" "}
+            แจ้งเตือนเข้า LINE ทันทีเมื่อคะแนนโอกาสซื้อ (Intent Score) ≥{" "}
             <strong>{form.minAlertScore}%</strong>
           </p>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105 disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" />
-            {submitting ? "กำลังบันทึก..." : "บันทึกและเปิดเรดาร์หาลูกค้า"}
-          </button>
-        </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!editingId && planLimits && !planLimits.canEnableAutoRadar && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={(e) =>
+                  void submitCampaign(e as unknown as React.FormEvent, true)
+                }
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                เปิดบอทเฝ้า 24 ชม. (ต้องอัปเกรด)
+              </button>
+            )}
 
-        {savedMessage && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            {savedMessage}
+            <button
+              type="submit"
+              disabled={submitting || reachedMaxCampaigns}
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Save className="h-4 w-4" />
+              {submitting
+                ? "กำลังบันทึก..."
+                : editingId
+                  ? "บันทึกการแก้ไขแคมเปญ"
+                  : planLimits?.canEnableAutoRadar
+                    ? "บันทึกและเปิดเรดาร์เฝ้า 24 ชม."
+                    : "บันทึกข้อมูลแคมเปญ (โหมดร่าง)"}
+            </button>
           </div>
-        )}
+        </div>
       </form>
     </div>
   );
