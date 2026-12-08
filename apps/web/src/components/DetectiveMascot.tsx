@@ -27,43 +27,56 @@ const LIVE_BUYER_SIGNALS = [
 ];
 
 /**
- * Clean, Minimalist Geometric SaaS Brand Mark (Radar Signal + Search Loupe)
- * Zero clip-art clutter — crisp at 16px to 64px.
+ * Crisp Brand Mark Icon (Detective Hat + Magnifying Lens) for Navbar, Sidebar, Login & Footer
  */
 export function DetectiveLogoIcon({
-  className = "h-5 w-5",
+  className = "h-7 w-7",
 }: {
   className?: string;
 }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 36 36"
       fill="none"
       aria-hidden="true"
       className={className}
     >
-      {/* Outer Radar Arc */}
+      {/* Detective Deerstalker Hat Crown */}
       <path
-        d="M11 3.2A7.8 7.8 0 0 1 18.8 11"
-        stroke="#7DD3FC"
-        strokeWidth="2"
-        strokeLinecap="round"
+        d="M8 16C8 10.2 12.4 6 18 6C23.6 6 28 10.2 28 16H8Z"
+        fill="#FBBF24"
       />
-      {/* Main Magnifying Loupe */}
+      {/* Hat Ribbon */}
+      <rect x="8" y="14" width="20" height="2.6" rx="1.3" fill="#92400E" />
+      {/* Hat Brim */}
+      <path
+        d="M4.5 16.5C9 14.8 27 14.8 31.5 16.5C32.4 16.8 32.2 18.2 31.1 18.4C24.5 19.4 11.5 19.4 4.9 18.4C3.8 18.2 3.6 16.8 4.5 16.5Z"
+        fill="#F59E0B"
+      />
+      {/* Cute Detective Glasses / Magnifier Rim */}
       <circle
-        cx="10.5"
-        cy="10.5"
-        r="5.5"
+        cx="14.5"
+        cy="24.5"
+        r="4.8"
+        fill="#E0F2FE"
         stroke="#FFFFFF"
-        strokeWidth="2.3"
+        strokeWidth="2.2"
       />
-      {/* Detected Target Dot inside Loupe */}
-      <circle cx="10.5" cy="10.5" r="2" fill="#38BDF8" />
-      {/* Loupe Handle */}
-      <path
-        d="M14.8 14.8L19.5 19.5"
+      <circle
+        cx="23.5"
+        cy="24.5"
+        r="5.5"
+        fill="#38BDF8"
         stroke="#FFFFFF"
-        strokeWidth="2.5"
+        strokeWidth="2.4"
+      />
+      {/* Lens Specular Highlight */}
+      <circle cx="21.8" cy="22.8" r="1.6" fill="#FFFFFF" />
+      {/* Magnifier Handle */}
+      <path
+        d="M27.6 28.6L31.5 32.5"
+        stroke="#FDE68A"
+        strokeWidth="3"
         strokeLinecap="round"
       />
     </svg>

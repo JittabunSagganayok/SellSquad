@@ -111,8 +111,8 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl shadow-slate-200/50">
         <div className="flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-sm">
-              <DetectiveLogoIcon className="h-5 w-5" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 shadow-sm">
+              <DetectiveLogoIcon className="h-7 w-7" />
             </span>
             <span className="text-xl font-bold text-slate-900">SellScout</span>
           </Link>
