@@ -1,7 +1,8 @@
-import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
+import { isDatabaseConfigured } from "@sellsquad/db";
 import {
   ArrowRight,
   BellRing,
+  ExternalLink,
   MessageSquareHeart,
   Plus,
   Radar,
@@ -10,29 +11,68 @@ import {
   Video,
 } from "lucide-react";
 import Link from "next/link";
+import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
+import {
+  type DashboardRealStats,
+  getDashboardOverviewStats,
+} from "@/lib/lead-service";
+import { getCurrentMemberSession } from "@/lib/member-session";
 
-export default function DashboardOverviewPage() {
+export const dynamic = "force-dynamic";
+
+const EMPTY_STATS: DashboardRealStats = {
+  totalLeads: 0,
+  todayLeads: 0,
+  highIntentLeads: 0,
+  unreadNewLeads: 0,
+  lineNotifiedCount: 0,
+  repliedCount: 0,
+  openedCount: 0,
+  totalCampaigns: 0,
+  activeAutoRadarCampaigns: 0,
+  minPollIntervalMinutes: null,
+  isPaidPlan: false,
+  recentTopLeads: [],
+};
+
+export default async function DashboardOverviewPage() {
+  const session = await getCurrentMemberSession();
+  const stats =
+    session.workspace && isDatabaseConfigured()
+      ? await getDashboardOverviewStats(session.workspace.id)
+      : EMPTY_STATS;
+
+  const radarBadge =
+    stats.activeAutoRadarCampaigns > 0 && stats.minPollIntervalMinutes
+      ? `บอทสแกนทุก ${stats.minPollIntervalMinutes} นาที`
+      : stats.totalCampaigns > 0
+        ? `มี ${stats.totalCampaigns} รายการ (โหมดสแกนเอง)`
+        : "ยังไม่ได้ตั้งรายการขาย";
+
   const squadStats = [
     {
-      title: "โพสต์ลูกค้าพร้อมซื้อวันนี้",
-      value: "18 รายการ",
-      sub: "คะแนนโอกาสซื้อ ≥ 80% จำนวน 7 โพสต์",
+      title: "โพสต์ลูกค้าพร้อมซื้อที่พบ",
+      value: `${stats.totalLeads} รายการ`,
+      sub: `พบวันนี้ +${stats.todayLeads} · โอกาสซื้อ ≥ 80% จำนวน ${stats.highIntentLeads} โพสต์`,
       icon: Radar,
-      badge: "กำลังสแกนทุก 30 นาที",
+      badge: radarBadge,
     },
     {
-      title: "แจ้งเตือนเข้า LINE OA",
-      value: "12 ครั้ง",
-      sub: "คลิกเปิดไปตอบทันเวลา 9 โพสต์",
+      title: "แจ้งเตือนเข้า LINE",
+      value: `${stats.lineNotifiedCount} ครั้ง`,
+      sub:
+        stats.unreadNewLeads > 0
+          ? `รอเปิดตรวจในถาดอีก ${stats.unreadNewLeads} โพสต์ใหม่`
+          : "ตรวจครบทุกโพสต์ใหม่แล้ว",
       icon: BellRing,
-      badge: "เชื่อมต่อ LINE ปกติ",
+      badge: stats.totalCampaigns > 0 ? "พร้อมแจ้งเตือน" : "รอเพิ่มสินค้า",
     },
     {
-      title: "แอดมิน AI ช่วยป้ายยาแล้ว",
-      value: "43 คอมเมนต์",
-      sub: "คัดลอกไปวางตอบลูกค้าได้ทันที",
+      title: "ทักขาย / ตอบคอมเมนต์แล้ว",
+      value: `${stats.repliedCount} โพสต์`,
+      sub: `เปิดดูรายละเอียดแล้วรวม ${stats.openedCount} โพสต์`,
       icon: MessageSquareHeart,
-      badge: "ไม่จำกัดครั้ง",
+      badge: "ข้อมูลจริงจากบัญชีคุณ",
     },
     {
       title: "สตูดิโอสร้างคลิปรีวิวสินค้า AI",
@@ -55,20 +95,30 @@ export default function DashboardOverviewPage() {
               ห้องบัญชาการ SellScout
             </h1>
             <p className="font-body mt-1 text-sm text-slate-500">
-              ติดตามผลงานน้องนักสืบโซเชียล AI แอดมินป้ายยา และระบบปิดการขายของธุรกิจคุณในหน้าเดียว
+              ติดตามจำนวนโพสต์คนอยากซื้อจริง สถานะการตอบกลับ และรายการสินค้าที่คุณตั้งเรดาร์ส่องไว้ในหน้าเดียว
             </p>
           </div>
         </div>
-        <Link
-          href="/dashboard/campaigns/new"
-          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105"
-        >
-          <Plus className="h-4 w-4" />
-          สร้างแคมเปญสินค้าใหม่
-        </Link>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/dashboard/quick-sell"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            ปล่อยของด่วน (รายย่อย)
+          </Link>
+          <Link
+            href="/dashboard/campaigns/new"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            แคมเปญร้านค้า
+          </Link>
+        </div>
       </div>
 
-      {/* Stat Grid */}
+      {/* Real DB Stat Grid */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {squadStats.map((stat) => {
           const Icon = stat.icon;
@@ -77,8 +127,8 @@ export default function DashboardOverviewPage() {
               key={stat.title}
               className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
             >
-              <div className="flex items-center justify-between">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                   <Icon className="h-5 w-5" />
                 </span>
                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
@@ -98,6 +148,70 @@ export default function DashboardOverviewPage() {
           );
         })}
       </div>
+
+      {/* Live Recent Buyer Signals from Database */}
+      {stats.recentTopLeads.length > 0 && (
+        <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                โพสต์ลูกค้าพร้อมซื้อล่าสุดที่เรดาร์จับได้จริง
+              </h2>
+              <p className="text-xs text-slate-500">
+                คลิกเข้าไปดูร่างคำตอบ 3 โทนและทำเครื่องหมายว่าตอบแล้วได้ที่หน้าถาดลูกค้า
+              </p>
+            </div>
+            <Link
+              href="/dashboard/leads"
+              className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
+            >
+              เปิดดูในถาดลูกค้าทั้งหมด ({stats.totalLeads})
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {stats.recentTopLeads.map((lead) => (
+              <div
+                key={lead.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-700">
+                      {lead.platform.toUpperCase()} · {lead.campaignName}
+                    </span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                      โอกาสซื้อ {lead.intentScore}%
+                    </span>
+                  </div>
+                  <p className="font-body mt-2 line-clamp-2 text-sm text-slate-800">
+                    &ldquo;{lead.contentText}&rdquo;
+                  </p>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-slate-200/60 pt-2.5 text-xs">
+                  <Link
+                    href="/dashboard/leads"
+                    className="font-bold text-sky-600 hover:underline"
+                  >
+                    ดูคำตอบ AI →
+                  </Link>
+                  <a
+                    href={lead.postUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800"
+                  >
+                    เปิดโพสต์จริง
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Quick Action Cards: Individual Quick-Sell vs Shop Campaign vs Lead Inbox */}
       <div className="grid gap-6 lg:grid-cols-3">

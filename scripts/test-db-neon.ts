@@ -11,6 +11,11 @@ import {
   listCampaignsForWorkspace,
   updateCampaignForWorkspace,
 } from "../apps/web/src/lib/campaign-service.ts";
+import {
+  getDashboardOverviewStats,
+  listLeadsForWorkspace,
+  updateLeadStatusForWorkspace,
+} from "../apps/web/src/lib/lead-service.ts";
 import { consumeWorkspaceFreeScan } from "../apps/web/src/lib/member-session.ts";
 import {
   getMemberBySessionToken,
@@ -529,6 +534,84 @@ async function main() {
     console.log(
       `  ✅ [TC-DB-11] T2.2 Live End-to-End OpenSERP -> Neon PostgreSQL: ดึงโพสต์จริง ${liveReport.fetchedCount} รายการ และบันทึกลูกค้าจริง ${liveReport.newLeadsSavedCount} รายการสำเร็จ`,
     );
+
+    // TC-DB-12: T2.3 Lead Inbox Query (`listLeadsForWorkspace`) — 3-tone drafts join, Intent Score sort, campaign filter & tenant isolation
+    const inboxForCamp = await listLeadsForWorkspace({
+      workspaceId: createdWorkspaceId,
+      campaignId: personalCamp.campaign.id,
+      status: "all",
+      sortBy: "intent_desc",
+    });
+    assert.equal(inboxForCamp.leads.length, 2);
+    assert.equal(inboxForCamp.statusCounts.new, 2);
+    assert.ok(
+      inboxForCamp.leads[0]!.intentScore >= inboxForCamp.leads[1]!.intentScore,
+      "Expected leads sorted by intentScore descending",
+    );
+    assert.ok(inboxForCamp.leads[0]!.drafts.user_review.length > 10);
+    assert.ok(inboxForCamp.leads[0]!.drafts.expert_guru.length > 10);
+    assert.ok(inboxForCamp.leads[0]!.drafts.polite_admin.length > 10);
+
+    const peerInbox = await listLeadsForWorkspace({
+      workspaceId: peerWorkspaceId,
+    });
+    assert.equal(peerInbox.leads.length, 0);
+    console.log(
+      "  ✅ [TC-DB-12] T2.3 ถาดลูกค้าดึงข้อมูลจริง + ร่างคำตอบ 3 โทน + เรียงตามโอกาสซื้อ + กรองตามแคมเปญและกั้นข้ามบัญชีสำเร็จ",
+    );
+
+    // TC-DB-13: T2.3 Lead Status Mutation (`replied`, `ignored`) & Real Dashboard Overview Stats (`getDashboardOverviewStats`)
+    const firstLeadId = inboxForCamp.leads[0]!.id;
+    const secondLeadId = inboxForCamp.leads[1]!.id;
+
+    // Cross-tenant PATCH blocked with 404
+    await assertRejectsFence(
+      () =>
+        updateLeadStatusForWorkspace({
+          workspaceId: peerWorkspaceId,
+          leadId: firstLeadId,
+          rawInput: { status: "replied" },
+        }),
+      404,
+      "LEAD_NOT_FOUND",
+    );
+
+    const markedReplied = await updateLeadStatusForWorkspace({
+      workspaceId: createdWorkspaceId,
+      leadId: firstLeadId,
+      rawInput: { status: "replied" },
+    });
+    assert.equal(markedReplied.status, "replied");
+    assert.ok(markedReplied.repliedAt instanceof Date);
+
+    await updateLeadStatusForWorkspace({
+      workspaceId: createdWorkspaceId,
+      leadId: secondLeadId,
+      rawInput: { status: "ignored" },
+    });
+
+    const repliedOnly = await listLeadsForWorkspace({
+      workspaceId: createdWorkspaceId,
+      campaignId: personalCamp.campaign.id,
+      status: "replied",
+    });
+    assert.equal(repliedOnly.leads.length, 1);
+    assert.equal(repliedOnly.statusCounts.replied, 1);
+    assert.equal(repliedOnly.statusCounts.ignored, 1);
+    assert.equal(repliedOnly.statusCounts.new, 0);
+
+    const realStats = await getDashboardOverviewStats(createdWorkspaceId);
+    assert.equal(
+      realStats.totalLeads,
+      2 + liveReport.newLeadsSavedCount,
+      "Expected real totalLeads count matching DB rows",
+    );
+    assert.equal(realStats.repliedCount, 1);
+    assert.ok(realStats.activeAutoRadarCampaigns >= 1);
+    assert.ok(realStats.recentTopLeads.length >= 2);
+    console.log(
+      "  ✅ [TC-DB-13] T2.3 บันทึกสถานะ 'ตอบแล้ว' (repliedAt) / 'ข้าม' ลง Neon จริง และคำนวณสถิติหน้า /dashboard ตรงกับ DB 100%",
+    );
   } finally {
     // Clean up temporary test rows (campaigns, social_leads, lead_reply_drafts cascade on workspace delete)
     if (createdWorkspaceId) {
@@ -563,7 +646,7 @@ async function main() {
   }
 
   console.log(
-    "\n📊 Summary: 11/11 Neon PostgreSQL Auth, Feature Fence & Live Radar Scan tests passed (test rows cleaned up).\n",
+    "\n📊 Summary: 13/13 Neon PostgreSQL Auth, Feature Fence, Live Radar & Lead Inbox tests passed (test rows cleaned up).\n",
   );
   process.exit(0);
 }
