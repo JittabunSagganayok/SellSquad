@@ -44,6 +44,7 @@
 | `STRIPE_SECRET_KEY` | `sk_test_...` | **`sk_live_...`** (Stripe Thailand Live Mode) |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` (จาก Stripe CLI) | **`whsec_...`** จาก Stripe Dashboard Live Webhook |
 | `OPENSERP_URL` | `""` (รัน `openserp.exe` ในเครื่อง) | `http://openserp:7070` (Internal Private URL บน Railway) |
+| `CRON_SECRET` | `""` (`instrumentation.ts` ตั้งเวลา 60 วิในเครื่องให้อัตโนมัติ) | สุ่ม Secret ยาว 32+ ตัวอักษร สำหรับให้ Vercel/Railway Cron ยิง `GET /api/radar/tick` (`Authorization: Bearer <CRON_SECRET>`) ทุก 5–15 นาที |
 
 ---
 

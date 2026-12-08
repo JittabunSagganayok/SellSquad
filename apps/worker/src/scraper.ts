@@ -18,6 +18,7 @@ export interface ScrapedSocialPost {
 }
 
 interface OpenSerpResultItem {
+  type?: string;
   title?: string;
   url?: string;
   snippet?: string;
@@ -99,8 +100,12 @@ export async function fetchWideSocialPostsViaOpenSerp(params: {
     }
 
     for (const item of items) {
+      if (item.type === "ad") continue;
       const url = item.url?.trim();
       if (!url || seenUrls.has(url)) continue;
+      if (!url.includes("facebook.com") && !url.includes("pantip.com")) {
+        continue;
+      }
       seenUrls.add(url);
 
       const platform: ScrapedSocialPost["platform"] = site.includes("pantip")

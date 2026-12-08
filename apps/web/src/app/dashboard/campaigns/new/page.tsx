@@ -5,11 +5,15 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Edit3,
+  ExternalLink,
+  Inbox,
+  Loader2,
   Lock,
   Plus,
   Power,
   Radar,
   Save,
+  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -32,6 +36,7 @@ interface CampaignRecord {
   radarEnabled: boolean;
   pollIntervalMinutes: number;
   minAlertScore: number;
+  lastPolledAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +55,32 @@ interface PlanLimitsInfo {
   maxProductSwitches: number | null;
   productSwitchesUsed: number;
   productSwitchesRemaining: number | null;
+}
+
+interface SavedLeadPreview {
+  id: string;
+  platform: string;
+  postUrl: string;
+  groupOrSourceName: string | null;
+  contentText: string;
+  intentScore: number;
+  intentSummary: string;
+  defaultReply: string;
+}
+
+interface CampaignScanReport {
+  campaignId: string;
+  productName: string;
+  polledAt: string;
+  aiEngine: "gemini-2.5-flash" | "thai_smart_fallback";
+  enginesUsed: string[];
+  crawleeNote?: string;
+  fetchedCount: number;
+  duplicateSkippedCount: number;
+  filteredNoiseCount: number;
+  newLeadsSavedCount: number;
+  newLeads: SavedLeadPreview[];
+  scansRemaining: number;
 }
 
 const DEFAULT_FORM = {
@@ -72,11 +103,26 @@ const DEFAULT_FORM = {
 
 const UPGRADE_ERROR_CODES = new Set([
   "UPGRADE_REQUIRED",
+  "QUOTA_EXHAUSTED",
   "DEEP_GROUPS_NOT_ALLOWED",
   "DEEP_GROUPS_LIMIT_EXCEEDED",
   "MAX_CAMPAIGNS_REACHED",
   "PRODUCT_SWITCH_LIMIT_REACHED",
 ]);
+
+function formatThaiTimestamp(iso: string | null): string {
+  if (!iso) return "ยังไม่เคยสแกน";
+  try {
+    return new Date(iso).toLocaleString("th-TH", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "เพิ่งสแกน";
+  }
+}
 
 export default function CampaignManagementPage() {
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -88,6 +134,11 @@ export default function CampaignManagementPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyCampaignId, setBusyCampaignId] = useState<string | null>(null);
+  const [scanningCampaignId, setScanningCampaignId] = useState<string | null>(
+    null,
+  );
+  const [latestScanReport, setLatestScanReport] =
+    useState<CampaignScanReport | null>(null);
 
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<{
@@ -157,6 +208,46 @@ export default function CampaignManagementPage() {
       minAlertScore: item.minAlertScore,
     });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function handleScanNow(item: CampaignRecord) {
+    setScanningCampaignId(item.id);
+    setSavedMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch(`/api/campaigns/${item.id}/scan`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        report?: CampaignScanReport;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.report) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถสแกนหาโพสต์ลูกค้าได้ในขณะนี้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      setLatestScanReport(data.report);
+      setSavedMessage(
+        data.message ?? `สแกนแคมเปญ "${item.productName}" เรียบร้อยแล้ว`,
+      );
+      await loadCampaigns();
+    } catch {
+      setErrorState({
+        message: "เชื่อมต่อระบบเรดาร์สแกนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setScanningCampaignId(null);
+    }
   }
 
   async function submitCampaign(
@@ -436,6 +527,86 @@ export default function CampaignManagementPage() {
         </div>
       )}
 
+      {/* Live Scan Results Panel */}
+      {latestScanReport && (
+        <div className="space-y-4 rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-sky-700">
+                ผลสแกนเรดาร์สดล่าสุด · แคมเปญ &ldquo;
+                {latestScanReport.productName}&rdquo;
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span>ดึงโพสต์จริง {latestScanReport.fetchedCount} รายการ</span>
+                <span>·</span>
+                <strong className="text-emerald-700">
+                  บันทึกลูกค้าใหม่ {latestScanReport.newLeadsSavedCount} รายการ
+                </strong>
+                <span>·</span>
+                <span>
+                  ข้ามโพสต์ซ้ำ {latestScanReport.duplicateSkippedCount} รายการ
+                </span>
+                <span>·</span>
+                <span>
+                  กรองสแปม/ไม่ตรงออก {latestScanReport.filteredNoiseCount} รายการ
+                </span>
+              </div>
+              {latestScanReport.crawleeNote && (
+                <p className="mt-1 text-[11px] text-amber-800">
+                  {latestScanReport.crawleeNote}
+                </p>
+              )}
+            </div>
+
+            <Link
+              href="/dashboard/leads"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              <Inbox className="h-3.5 w-3.5" />
+              เปิดถาดลูกค้าพร้อมซื้อ
+            </Link>
+          </div>
+
+          {latestScanReport.newLeads.length > 0 && (
+            <div className="grid gap-2.5">
+              {latestScanReport.newLeads.slice(0, 4).map((lead) => (
+                <div
+                  key={lead.id}
+                  className="rounded-xl border border-slate-200/90 bg-white p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-700">
+                      {lead.platform.toUpperCase()} ·{" "}
+                      {lead.groupOrSourceName ?? "โพสต์สาธารณะ"}
+                    </span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                      โอกาสซื้อ {lead.intentScore}%
+                    </span>
+                  </div>
+                  <p className="font-body mt-1.5 line-clamp-2 text-xs text-slate-800">
+                    {lead.contentText}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
+                    <span className="line-clamp-1 text-slate-500">
+                      AI สรุป: {lead.intentSummary}
+                    </span>
+                    <a
+                      href={lead.postUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 font-bold text-sky-600 hover:underline"
+                    >
+                      ดูโพสต์จริง
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Existing Saved Campaigns Section */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
@@ -455,7 +626,9 @@ export default function CampaignManagementPage() {
         ) : (
           <div className="grid gap-3">
             {campaigns.map((item) => {
-              const isBusy = busyCampaignId === item.id;
+              const isScanning = scanningCampaignId === item.id;
+              const isBusy =
+                busyCampaignId === item.id || scanningCampaignId !== null;
               const isEditingThis = editingId === item.id;
 
               return (
@@ -508,12 +681,32 @@ export default function CampaignManagementPage() {
                           </span>
                         )}
                         <span className="text-[11px] text-slate-400">
-                          · แจ้งเตือนเมื่อคะแนน ≥ {item.minAlertScore}%
+                          · แจ้งเตือน ≥ {item.minAlertScore}% · สแกนล่าสุด:{" "}
+                          {formatThaiTimestamp(item.lastPolledAt)}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleScanNow(item)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-105 disabled:opacity-60"
+                      >
+                        {isScanning ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            กำลังสแกนโซเชียล...
+                          </>
+                        ) : (
+                          <>
+                            <Search className="h-3.5 w-3.5" />
+                            สแกนหาลูกค้าทันที
+                          </>
+                        )}
+                      </button>
+
                       <button
                         type="button"
                         disabled={isBusy}

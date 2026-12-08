@@ -47,7 +47,7 @@
     - `personal (199฿)`: สร้างได้สูงสุด `1` แคมเปญ (สลับแก้ไขสินค้าได้ไม่เกิน 3 ครั้ง/รอบตั๋ว) และบล็อกการส่งค่า `targetGroupUrls`
     - `pro (990฿)`: สูงสุด `3` แคมเปญ + ใส่ `targetGroupUrls` ได้สูงสุด `5` กลุ่ม
     - `agency (2,490฿)`: สูงสุด `10` แคมเปญ + ใส่ `targetGroupUrls` ได้สูงสุด `20` กลุ่ม
-- [ ] **`T2.2` สร้าง API ปุ่ม “สแกนหาลูกค้าทันที” (`POST /api/campaigns/[id]/scan`) + ตั้งเวลาสแกนอัตโนมัติ**
+- [x] **`T2.2` สร้าง API ปุ่ม “สแกนหาลูกค้าทันที” (`POST /api/campaigns/[id]/scan`) + ตั้งเวลาสแกนอัตโนมัติ** *(เสร็จแล้ว — เชื่อม `OpenSERP` + `Crawlee` (`fb-session.json`) + ตัวกรองสแปมด่าน 1 รองรับสระไทยแตกตัว + `Gemini 2.5 Flash` ให้คะแนน/ร่าง 3 โทน + บันทึก `social_posts_raw`, `social_leads`, `lead_reply_drafts` กันซ้ำด้วย `external_post_hash` + ตั้งเวลาสแกนอัตโนมัติ)*
   - กดปุ่มจากหน้าเว็บแล้วเรียก `OpenSERP` (+ `Crawlee` ถ้าใส่ลิงก์กลุ่มและมีไฟล์ `fb-session.json` ในเครื่อง)
   - ผ่านตัวกรองสแปมด่าน 1 → เรียก `Gemini 2.5 Flash` จริง (`GEMINI_API_KEY` ใน `.env`) ให้คะแนนความอยากซื้อและร่างคำตอบ 3 โทน
   - บันทึกโพสต์ลง `social_posts_raw`, `social_leads` และ `lead_reply_drafts` โดยเช็ก `external_post_hash` ไม่ให้บันทึกโพสต์เดิมซ้ำ

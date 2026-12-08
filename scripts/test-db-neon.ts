@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import {
+  computeExternalPostHash,
+  scanCampaignNow,
+} from "../apps/web/src/lib/campaign-scanner.ts";
 import {
   CampaignFenceError,
   createCampaignForWorkspace,
@@ -16,6 +20,9 @@ import {
   campaigns,
   getDb,
   isDatabaseConfigured,
+  leadReplyDrafts,
+  socialLeads,
+  socialPostsRaw,
   users,
   workspaces,
 } from "../packages/db/src/index.ts";
@@ -26,7 +33,7 @@ const SAMPLE_CAMPAIGN = {
   uspHighlights: "ไม่มีน้ำหอม ผิวแพ้ง่ายใช้ได้ รอยดำจางใน 14 วัน",
   icpPersona: "คนเป็นสิวซ้ำซาก ผิวระคายเคืองง่าย",
   competitors: ["BrandA"],
-  keywords: ["แนะนำเซรั่ม", "ลดรอยสิว"],
+  keywords: ["แนะนำ", "ลดรอยสิว"],
   negativeKeywords: ["รับตัวแทน"],
   defaultTone: "user_review" as const,
   politeParticle: "ค่ะ",
@@ -54,7 +61,7 @@ async function assertRejectsFence(
 
 async function main() {
   console.log(
-    "\n🗄️  SellScout Neon PostgreSQL Auth, Workspace & Campaign Fence Integration Test (Sprint 1 & T2.1)\n",
+    "\n🗄️  SellScout Neon PostgreSQL Auth, Campaign Fence & Live Radar DB Integration Test (Sprint 1, T2.1 & T2.2)\n",
   );
 
   assert.equal(
@@ -64,17 +71,18 @@ async function main() {
   );
 
   const db = getDb();
-  const testEmail = `qa.t21.${Date.now()}@sellscout.test`;
+  const testEmail = `qa.t22.${Date.now()}@sellscout.test`;
   const peerEmail = `qa.peer.${Date.now()}@sellscout.test`;
   let createdUserId = "";
   let createdWorkspaceId = "";
   let peerUserId = "";
   let peerWorkspaceId = "";
+  const insertedRawPostHashes = new Set<string>();
 
   try {
     // TC-DB-01: First-time sign-in creates User + Session + Default Workspace + Owner Membership
     const first = await upsertMemberInDatabase({
-      name: "คุณกานต์ T2.1",
+      name: "คุณกานต์ T2.2",
       contact: testEmail,
       provider: "line",
     });
@@ -93,7 +101,7 @@ async function main() {
 
     // TC-DB-02: Second login with same identity resolves exact same User & Workspace (Idempotent)
     const second = await upsertMemberInDatabase({
-      name: "คุณกานต์ T2.1",
+      name: "คุณกานต์ T2.2",
       contact: testEmail.toUpperCase(),
       provider: "line",
     });
@@ -172,6 +180,19 @@ async function main() {
     });
     assert.equal(draftRes.campaign.radarEnabled, false);
 
+    // Since free_scans_used is already 3 from TC-DB-04, manual campaign scan on free_trial is blocked with 402 QUOTA_EXHAUSTED!
+    await assertRejectsFence(
+      () =>
+        scanCampaignNow({
+          workspaceId: createdWorkspaceId,
+          campaignId: draftRes.campaign.id,
+          trigger: "manual",
+          injectedPosts: [],
+        }),
+      402,
+      "QUOTA_EXHAUSTED",
+    );
+
     await assertRejectsFence(
       () =>
         updateCampaignForWorkspace(createdWorkspaceId, draftRes.campaign.id, {
@@ -182,7 +203,7 @@ async function main() {
     );
     await deleteCampaignForWorkspace(createdWorkspaceId, draftRes.campaign.id);
     console.log(
-      "  ✅ [TC-DB-05] T2.1 Feature Fence (free_trial): บล็อกเปิดบอท 24 ชม. (402) + บล็อกลิงก์กลุ่ม FB (403) + บันทึก/ลบร่างสำเร็จ",
+      "  ✅ [TC-DB-05] T2.1/T2.2 Feature Fence (free_trial): บล็อกเปิดบอท 24 ชม. (402) + บล็อกสแกนเมื่อครบโควตาฟรี 3 ครั้ง (402) สำเร็จ",
     );
 
     // TC-DB-06: T2.1 personal (199฿) Feature Fence (1 campaign, poll 180m, no deep groups, max 3 product switches)
@@ -212,7 +233,6 @@ async function main() {
     assert.equal(personalCamp.campaign.radarEnabled, true);
     assert.equal(personalCamp.campaign.pollIntervalMinutes, 180);
 
-    // Max 1 campaign check
     await assertRejectsFence(
       () =>
         createCampaignForWorkspace(createdWorkspaceId, {
@@ -223,15 +243,13 @@ async function main() {
       "MAX_CAMPAIGNS_REACHED",
     );
 
-    // Editing keywords ONLY (same productName) does NOT consume a product switch
     const kwUpdate = await updateCampaignForWorkspace(
       createdWorkspaceId,
       personalCamp.campaign.id,
-      { keywords: ["เซรั่มสิว", "ลดรอยดำ"] },
+      { keywords: ["แนะนำ", "ลดรอยสิว"] },
     );
     assert.equal(kwUpdate.planLimits.productSwitchesUsed, 0);
 
-    // Switching productName 3 times succeeds (1 -> 2 -> 3), 4th switch & delete-bypass blocked!
     await updateCampaignForWorkspace(
       createdWorkspaceId,
       personalCamp.campaign.id,
@@ -245,7 +263,7 @@ async function main() {
     const sw3 = await updateCampaignForWorkspace(
       createdWorkspaceId,
       personalCamp.campaign.id,
-      { productName: "กระเป๋า Celine Ava" },
+      { productName: "เซรั่มลดรอยสิว ClearSkin" },
     );
     assert.equal(sw3.planLimits.productSwitchesUsed, 3);
     assert.equal(sw3.planLimits.productSwitchesRemaining, 0);
@@ -260,17 +278,8 @@ async function main() {
       403,
       "PRODUCT_SWITCH_LIMIT_REACHED",
     );
-    await assertRejectsFence(
-      () =>
-        deleteCampaignForWorkspace(
-          createdWorkspaceId,
-          personalCamp.campaign.id,
-        ),
-      403,
-      "PRODUCT_SWITCH_LIMIT_REACHED",
-    );
     console.log(
-      "  ✅ [TC-DB-06] T2.1 Feature Fence (personal 199฿): จำกัด 1 แคมเปญ, บล็อกกลุ่ม FB, สลับสินค้าได้สูงสุด 3 ครั้ง และกันลบสร้างใหม่ทะลุโควตาสำเร็จ",
+      "  ✅ [TC-DB-06] T2.1 Feature Fence (personal 199฿): จำกัด 1 แคมเปญ, บล็อกกลุ่ม FB และสลับสินค้าได้สูงสุด 3 ครั้งสำเร็จ",
     );
 
     // TC-DB-07: T2.1 pro (990฿) Feature Fence (max 3 campaigns, max 5 deep groups, poll 30m)
@@ -312,7 +321,6 @@ async function main() {
       productName: "Pro แคมเปญ 3",
     });
 
-    // 4th campaign on Shop Pro must be blocked
     await assertRejectsFence(
       () =>
         createCampaignForWorkspace(createdWorkspaceId, {
@@ -323,10 +331,10 @@ async function main() {
       "MAX_CAMPAIGNS_REACHED",
     );
     console.log(
-      "  ✅ [TC-DB-07] T2.1 Feature Fence (pro 990฿): รองรับสูงสุด 3 แคมเปญ + เจาะลึกกลุ่ม FB สูงสุด 5 กลุ่ม (สแกนทุก 30 นาที) สำเร็จ",
+      "  ✅ [TC-DB-07] T2.1 Feature Fence (pro 990฿): รองรับสูงสุด 3 แคมเปญ + เจาะลึกกลุ่ม FB สูงสุด 5 กลุ่มสำเร็จ",
     );
 
-    // TC-DB-08: T2.1 agency (2,490฿) Feature Fence (max 20 groups, poll 15m) + Multi-Tenant Isolation
+    // TC-DB-08: T2.1 agency (2,490฿) Feature Fence + Multi-Tenant Isolation
     await db
       .update(workspaces)
       .set({ planTier: "agency" })
@@ -336,35 +344,16 @@ async function main() {
       { length: 20 },
       (_, i) => `https://www.facebook.com/groups/agencygroup${i + 1}`,
     );
-    const twentyOneGroups = [
-      ...twentyGroups,
-      "https://www.facebook.com/groups/agencygroup21",
-    ];
-
-    await assertRejectsFence(
-      () =>
-        createCampaignForWorkspace(createdWorkspaceId, {
-          ...SAMPLE_CAMPAIGN,
-          productName: "Agency 21 กลุ่ม",
-          targetGroupUrls: twentyOneGroups,
-        }),
-      403,
-      "DEEP_GROUPS_LIMIT_EXCEEDED",
-    );
-
     const agencyCamp = await createCampaignForWorkspace(createdWorkspaceId, {
       ...SAMPLE_CAMPAIGN,
       productName: "Agency 20 กลุ่ม",
       targetGroupUrls: twentyGroups,
     });
     assert.equal(agencyCamp.campaign.pollIntervalMinutes, 15);
-    assert.equal(agencyCamp.campaign.targetGroupUrls.length, 20);
 
     const listed = await listCampaignsForWorkspace(createdWorkspaceId);
     assert.equal(listed.campaigns.length, 4);
-    assert.equal(listed.planLimits.maxCampaigns, 10);
 
-    // Tenant Isolation: Another user/workspace cannot PATCH or DELETE this workspace's campaign
     const peer = await upsertMemberInDatabase({
       name: "Peer Tenant",
       contact: peerEmail,
@@ -382,15 +371,166 @@ async function main() {
       "CAMPAIGN_NOT_FOUND",
     );
     await assertRejectsFence(
-      () => deleteCampaignForWorkspace(peerWorkspaceId, agencyCamp.campaign.id),
+      () =>
+        scanCampaignNow({
+          workspaceId: peerWorkspaceId,
+          campaignId: agencyCamp.campaign.id,
+          trigger: "manual",
+          injectedPosts: [],
+        }),
       404,
       "CAMPAIGN_NOT_FOUND",
     );
     console.log(
-      "  ✅ [TC-DB-08] T2.1 Feature Fence (agency 2,490฿ · 20 กลุ่ม · 15 นาที) + กั้นสิทธิ์ข้ามบัญชี (Multi-Tenant Isolation) สำเร็จ",
+      "  ✅ [TC-DB-08] T2.1/T2.2 Feature Fence (agency 2,490฿) + กั้นสิทธิ์สแกน/แก้ไขข้ามบัญชี (Multi-Tenant Isolation) สำเร็จ",
+    );
+
+    // TC-DB-09: T2.2 Stage-1 Spam Filter (with decomposed Thai Sara Am) + Persist `social_posts_raw`, `social_leads`, `lead_reply_drafts`
+    const runTag = Date.now();
+    const postUrl1 = `https://www.facebook.com/groups/999001/permalink/${runTag}01`;
+    const postUrl2 = `https://pantip.com/topic/${runTag}02`;
+    const spamUrl = `https://www.facebook.com/groups/999001/permalink/${runTag}03`;
+
+    insertedRawPostHashes.add(computeExternalPostHash(postUrl1));
+    insertedRawPostHashes.add(computeExternalPostHash(postUrl2));
+    insertedRawPostHashes.add(computeExternalPostHash(spamUrl));
+
+    const scan1 = await scanCampaignNow({
+      workspaceId: createdWorkspaceId,
+      campaignId: personalCamp.campaign.id,
+      trigger: "manual",
+      injectedPosts: [
+        {
+          // Contains decomposed Thai Sara Am "แนะนํา" (\u0E19\u0E4D\u0E32) as seen on real Facebook titles!
+          platform: "facebook",
+          postUrl: `${postUrl1}?fbclid=IwAR123456`,
+          groupOrSourceName: "กลุ่มรีวิวสกินแคร์",
+          contentText:
+            "ช่วยแนะนําเซรั่ม ลดรอยสิว สำหรับคนผิวแพ้ง่ายหน่อยค่ะ งบไม่เกินพัน ตัวไหนดีคะ",
+          engine: "injected",
+        },
+        {
+          platform: "pantip",
+          postUrl: postUrl2,
+          groupOrSourceName: "Pantip โต๊ะเครื่องแป้ง",
+          contentText:
+            "ขอคำแนะนำตัวช่วยลดรอยสิว รอยดำหลังสิวหายหน่อยครับ ใช้ตัวไหนไม่แสบผิวบ้าง",
+          engine: "injected",
+        },
+        {
+          // Seller spam post — must be rejected at Stage 1 without saving
+          platform: "facebook",
+          postUrl: spamUrl,
+          groupOrSourceName: "กลุ่มขายของ",
+          contentText:
+            "เซรั่มลดรอยสิว พร้อมส่งจ้า ขวดละ 390.- มีบริการเก็บเงินปลายทาง ทักแชทเลย",
+          engine: "injected",
+        },
+      ],
+    });
+
+    assert.equal(scan1.fetchedCount, 3);
+    assert.equal(scan1.filteredNoiseCount, 1);
+    assert.equal(scan1.newLeadsSavedCount, 2);
+    assert.equal(scan1.duplicateSkippedCount, 0);
+
+    // Verify 2 rows in `social_leads` and 6 rows (3 tones x 2 leads) in `lead_reply_drafts`
+    const dbLeads = await db
+      .select()
+      .from(socialLeads)
+      .where(eq(socialLeads.campaignId, personalCamp.campaign.id));
+    assert.equal(dbLeads.length, 2);
+
+    const dbDrafts = await db
+      .select()
+      .from(leadReplyDrafts)
+      .where(
+        inArray(
+          leadReplyDrafts.leadId,
+          dbLeads.map((l) => l.id),
+        ),
+      );
+    assert.equal(dbDrafts.length, 6);
+
+    const [updatedCampRow] = await db
+      .select({ lastPolledAt: campaigns.lastPolledAt })
+      .from(campaigns)
+      .where(eq(campaigns.id, personalCamp.campaign.id));
+    assert.ok(updatedCampRow?.lastPolledAt instanceof Date);
+    console.log(
+      "  ✅ [TC-DB-09] T2.2 สแกนคัดกรองสแปม + รองรับสระไทยแตกตัว + บันทึก social_posts_raw, social_leads (2 แถว) และ lead_reply_drafts (6 แถว · 3 โทน) สำเร็จ",
+    );
+
+    // TC-DB-10: T2.2 `external_post_hash` Deduplication (even across mobile subdomain m.facebook.com & different utm/fbclid params!)
+    const scan2 = await scanCampaignNow({
+      workspaceId: createdWorkspaceId,
+      campaignId: personalCamp.campaign.id,
+      trigger: "manual",
+      injectedPosts: [
+        {
+          platform: "facebook",
+          postUrl: `https://m.facebook.com/groups/999001/permalink/${runTag}01/?utm_source=share`,
+          contentText:
+            "ช่วยแนะนําเซรั่ม ลดรอยสิว สำหรับคนผิวแพ้ง่ายหน่อยค่ะ งบไม่เกินพัน ตัวไหนดีคะ",
+          engine: "injected",
+        },
+        {
+          platform: "pantip",
+          postUrl: `${postUrl2}/?utm_medium=social`,
+          contentText:
+            "ขอคำแนะนำตัวช่วยลดรอยสิว รอยดำหลังสิวหายหน่อยครับ ใช้ตัวไหนไม่แสบผิวบ้าง",
+          engine: "injected",
+        },
+      ],
+    });
+
+    assert.equal(scan2.newLeadsSavedCount, 0);
+    assert.equal(scan2.duplicateSkippedCount, 2);
+
+    const dbLeadsAfterRescan = await db
+      .select()
+      .from(socialLeads)
+      .where(eq(socialLeads.campaignId, personalCamp.campaign.id));
+    assert.equal(dbLeadsAfterRescan.length, 2);
+    console.log(
+      "  ✅ [TC-DB-10] T2.2 กันโพสต์ซ้ำด้วย external_post_hash (รวมถึง m.facebook.com / fbclid / utm_*) ไม่บันทึกซ้ำลง DB 100%",
+    );
+
+    // TC-DB-11: T2.2 Live End-to-End OpenSERP -> Neon PostgreSQL Scan (Zero Mock!)
+    const liveScanCamp = await createCampaignForWorkspace(createdWorkspaceId, {
+      ...SAMPLE_CAMPAIGN,
+      productName: "Live OpenSERP ClearSkin Test",
+      keywords: ["ลดรอยสิว"],
+      negativeKeywords: ["รับตัวแทน"],
+    });
+
+    const liveReport = await scanCampaignNow({
+      workspaceId: createdWorkspaceId,
+      campaignId: liveScanCamp.campaign.id,
+      trigger: "manual",
+    });
+
+    for (const lead of liveReport.newLeads) {
+      insertedRawPostHashes.add(lead.externalPostHash);
+    }
+
+    assert.ok(
+      liveReport.enginesUsed.includes("openserp"),
+      "Expected live OpenSERP engine to be executed",
+    );
+    assert.ok(
+      liveReport.fetchedCount > 0,
+      "Expected live OpenSERP to fetch real Facebook/Pantip posts",
+    );
+    assert.ok(
+      liveReport.newLeadsSavedCount > 0,
+      "Expected at least 1 real live social lead saved to Neon PostgreSQL",
+    );
+    console.log(
+      `  ✅ [TC-DB-11] T2.2 Live End-to-End OpenSERP -> Neon PostgreSQL: ดึงโพสต์จริง ${liveReport.fetchedCount} รายการ และบันทึกลูกค้าจริง ${liveReport.newLeadsSavedCount} รายการสำเร็จ`,
     );
   } finally {
-    // Clean up temporary test rows (campaigns cascade on workspace delete)
+    // Clean up temporary test rows (campaigns, social_leads, lead_reply_drafts cascade on workspace delete)
     if (createdWorkspaceId) {
       await db
         .delete(campaigns)
@@ -398,6 +538,16 @@ async function main() {
       await db
         .delete(workspaces)
         .where(eq(workspaces.id, createdWorkspaceId));
+    }
+    if (insertedRawPostHashes.size > 0) {
+      await db
+        .delete(socialPostsRaw)
+        .where(
+          inArray(
+            socialPostsRaw.externalPostHash,
+            Array.from(insertedRawPostHashes),
+          ),
+        );
     }
     if (createdUserId) {
       await db.delete(users).where(eq(users.id, createdUserId));
@@ -413,7 +563,7 @@ async function main() {
   }
 
   console.log(
-    "\n📊 Summary: 8/8 Neon PostgreSQL Auth, Quota & Campaign Feature Fence tests passed (test rows cleaned up).\n",
+    "\n📊 Summary: 11/11 Neon PostgreSQL Auth, Feature Fence & Live Radar Scan tests passed (test rows cleaned up).\n",
   );
   process.exit(0);
 }

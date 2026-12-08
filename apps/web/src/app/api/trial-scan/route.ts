@@ -26,6 +26,7 @@ interface RawCandidatePost {
 }
 
 interface OpenSerpResultItem {
+  type?: string;
   title?: string;
   url?: string;
   snippet?: string;
@@ -88,7 +89,15 @@ async function queryOpenSerpSite(
   }
 
   return items
-    .filter((it) => Boolean(it.url && (it.snippet || it.title)))
+    .filter(
+      (it) =>
+        it.type !== "ad" &&
+        Boolean(
+          it.url &&
+            (it.url.includes("facebook.com") || it.url.includes("pantip.com")) &&
+            (it.snippet || it.title),
+        ),
+    )
     .map((it) => ({
       platform: site.startsWith("facebook") ? "Facebook Group" : "Pantip",
       sourceLabel: site.startsWith("facebook")
