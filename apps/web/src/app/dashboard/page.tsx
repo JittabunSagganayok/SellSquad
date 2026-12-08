@@ -106,7 +106,7 @@ export default async function DashboardOverviewPage() {
             className="inline-flex items-center gap-1.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
           >
             <Tag className="h-3.5 w-3.5" />
-            ปล่อยของด่วน (รายย่อย)
+            ลงขายเฉพาะชิ้น (บุคคลทั่วไป)
           </Link>
           <Link
             href="/dashboard/campaigns/new"
@@ -226,19 +226,19 @@ export default async function DashboardOverviewPage() {
         <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-b from-teal-50/40 to-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
             <Tag className="h-4 w-4" />
-            สำหรับรายย่อย · คนปล่อยของมือสอง
+            สำหรับผู้ขายรายบุคคล · สินค้ามือสอง
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ปล่อยของด่วน (กรอกแค่ 3 ช่อง)
+            ลงขายเฉพาะชิ้น (กรอกเพียง 3 ช่อง)
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            ขายนาฬิกา รถบ้าน กระเป๋า มือถือ หรือคอนโด ไม่ต้องตั้งค่าการตลาดซับซ้อน พิมพ์ชื่อของแล้วสแกนหาคนตั้งรับซื้อได้ทันที
+            สำหรับจำหน่ายสินค้าส่วนตัว เช่น นาฬิกา รถยนต์ กระเป๋า หรืออสังหาริมทรัพย์ โดยไม่ต้องตั้งค่าแคมเปญการตลาดที่ซับซ้อน
           </p>
           <Link
             href="/dashboard/quick-sell"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 hover:text-teal-800"
           >
-            ไปหน้าปล่อยของด่วน <ArrowRight className="h-4 w-4" />
+            ไปยังหน้าลงขายเฉพาะชิ้น <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 

@@ -438,17 +438,17 @@ export default function QuickSellPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header tailored 100% for individual / C2C secondhand sellers */}
+      {/* Header tailored for individual / C2C sellers in formal Thai */}
       <div>
         <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           <Tag className="h-3.5 w-3.5" />
-          โหมดคนขายรายย่อย · ปล่อยของมือสองไว
+          สำหรับผู้ขายรายบุคคล · สินค้าเฉพาะชิ้น
         </div>
         <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-          ปล่อยของด่วน — หาคนพร้อมซื้อทันที
+          ลงขายเฉพาะชิ้น — ค้นหาผู้ต้องการซื้อทันที
         </h1>
         <p className="font-body mt-1 text-sm text-slate-500">
-          ไม่ต้องตั้งค่าการตลาดซับซ้อน แค่บอกชื่อของที่จะขายและราคา/สภาพ ระบบจะส่องหาคนที่กำลังโพสต์ &ldquo;ตามหา / ตั้งรับ&rdquo; บนโซเชียลพร้อมร่างข้อความทักขายให้ทันที
+          กรอกรายละเอียดสินค้าเพียง 3 ช่อง ระบบจะค้นหาผู้ที่กำลังประกาศตามหาหรือต้องการซื้อบน Facebook พร้อมร่างข้อความติดต่อกลับให้โดยอัตโนมัติ
         </p>
       </div>
 
@@ -533,7 +533,7 @@ export default function QuickSellPage() {
       {!loading && items.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-slate-800">
-            ของที่คุณกำลังปล่อยขาย ({items.length})
+            รายการสินค้าที่กำลังติดตาม ({items.length})
           </h2>
 
           <div className="grid gap-3">
@@ -780,8 +780,8 @@ export default function QuickSellPage() {
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {editingId
-                ? "แก้ไขรายละเอียด / เปลี่ยนของชิ้นที่จะขาย"
-                : "ลงข้อมูลของที่จะปล่อย (แค่ 3 ช่อง)"}
+                ? "แก้ไขรายละเอียด / เปลี่ยนรายการสินค้า"
+                : "กรอกข้อมูลสินค้าที่ต้องการขาย (3 ช่อง)"}
             </h2>
             <p className="text-xs text-slate-500">
               {quotaFullForNew
@@ -828,7 +828,7 @@ export default function QuickSellPage() {
         {/* Field 1 */}
         <div>
           <label className="block text-sm font-bold text-slate-800">
-            1. ของที่อยากขายคืออะไร? (ยี่ห้อ / รุ่น) *
+            1. ชื่อสินค้าที่ต้องการขาย (ยี่ห้อ / รุ่น) *
           </label>
           <input
             required
@@ -843,7 +843,7 @@ export default function QuickSellPage() {
         {/* Field 2 */}
         <div>
           <label className="block text-sm font-bold text-slate-800">
-            2. สภาพของ ราคา และจุดเด่นสั้นๆ *
+            2. สภาพสินค้า ราคา และรายละเอียดสำคัญ *
           </label>
           <textarea
             required

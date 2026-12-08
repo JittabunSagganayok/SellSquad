@@ -483,7 +483,7 @@ export default function LeadInboxPage() {
                 className="inline-flex items-center gap-1.5 rounded-2xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700"
               >
                 <Tag className="h-3.5 w-3.5" />
-                ปล่อยของด่วน / มือสอง (รายย่อย)
+                ลงขายเฉพาะชิ้น (บุคคลทั่วไป)
               </Link>
               <Link
                 href="/dashboard/campaigns/new"

@@ -48,10 +48,10 @@ const NAV_ITEMS: Array<{
   },
   {
     href: "/dashboard/quick-sell",
-    label: "ปล่อยของด่วน / มือสอง",
-    shortLabel: "ปล่อยของมือสอง",
+    label: "ลงขายเฉพาะชิ้น",
+    shortLabel: "ลงขายรายชิ้น",
     icon: Tag,
-    tag: "รายย่อย",
+    tag: "บุคคลทั่วไป",
   },
   {
     href: "/dashboard/campaigns/new",
@@ -152,12 +152,12 @@ export function DashboardSidebarNav() {
               {item.label}
             </span>
             {item.tag && (
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
                 {item.tag}
               </span>
             )}
             {item.comingSoon && (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                 เร็วๆ นี้
               </span>
             )}
