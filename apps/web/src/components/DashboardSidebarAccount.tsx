@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
-  Puzzle,
   ShieldCheck,
   Video,
 } from "lucide-react";
@@ -211,12 +210,6 @@ export function DashboardSidebarAccount({
             ? "อัปเกรดแพ็กเกจ (เริ่ม ฿199)"
             : "จัดการแพ็กเกจ / ต่ออายุ"}
         </Link>
-      </div>
-
-      {/* Extension Status */}
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
-        <Puzzle className="h-4 w-4 shrink-0 text-emerald-600" />
-        <span>Chrome Extension: พร้อมใช้งาน</span>
       </div>
 
       {/* Live Member Profile & Sign Out */}

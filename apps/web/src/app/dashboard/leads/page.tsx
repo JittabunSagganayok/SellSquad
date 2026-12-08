@@ -59,7 +59,7 @@ export default function LeadInboxPage() {
           ถาดลูกค้าพร้อมซื้อ (Social Lead Inbox)
         </h1>
         <p className="font-body mt-1 text-sm text-slate-500">
-          รายการโพสต์ที่ผ่านการคัดกรองความต้องการซื้อแล้ว เลือกโทนคำตอบที่ชอบ กดคัดลอก หรือเปิดโพสต์ไปวางด้วย Chrome Extension ได้เลย
+          รายการโพสต์ที่ผ่านการคัดกรองความต้องการซื้อแล้ว เลือกโทนคำตอบที่ชอบแล้วกดคัดลอก หรือเปิดลิงก์โพสต์ต้นทางไปตอบลูกค้าได้ทันที
         </p>
       </div>
 
@@ -153,7 +153,7 @@ export default function LeadInboxPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:brightness-105"
                   >
-                    เปิดโพสต์ไปวางด้วย Extension
+                    เปิดดูโพสต์ต้นทาง
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>

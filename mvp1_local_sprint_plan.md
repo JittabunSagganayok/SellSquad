@@ -57,7 +57,7 @@
 - [ ] **`T2.4` เชื่อมแจ้งเตือน LINE OA จริงเข้ามือถือ (`LINE Flex Message`)**
   - ใส่ `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` ใน `.env`
   - ทดสอบสแกนเจอโพสต์คะแนน ≥ `minAlertScore` แล้วให้การ์ด LINE Flex เด้งเข้าแอป LINE ในมือถือจริง พร้อมปุ่มกดเปิดโพสต์ต้นทาง
-- [ ] **`T2.5` เชื่อม Chrome Extension (`apps/extension`) เข้ากับ API Token จริงของบัญชีผู้ใช้**
+- [~] **`T2.5` เชื่อม Chrome Extension (`apps/extension`) เข้ากับ API Token จริงของบัญชีผู้ใช้** *(เลื่อนออกไปหลัง MVP 1 — นำข้อความ Chrome Extension ออกจากหน้าเว็บแล้ว เพื่อให้ลูกค้าใช้ปุ่มคัดลอกคำตอบ 1 คลิกและ Auto-Inbox แทน ไม่สับสน)*
   - สร้างปุ่มคัดลอก `Extension API Key` ในหน้า Dashboard เอาไปวางใน Popup ของ Extension
   - ทดสอบเปิดหน้าโพสต์ Facebook / Pantip จริงบน Chrome เครื่องเรา กดปุ่ม `🕵️ SellScout ช่วยตอบโพสต์นี้` แล้วให้ดึงข้อมูล USP ของแคมเปญจริงมาร่างคำตอบวางลงช่องคอมเมนต์ได้ทันที
 

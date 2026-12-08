@@ -29,7 +29,7 @@ export default function DashboardOverviewPage() {
     {
       title: "แอดมิน AI ช่วยป้ายยาแล้ว",
       value: "43 คอมเมนต์",
-      sub: "ผ่าน Chrome Extension ปลอดภัย 100%",
+      sub: "คัดลอกไปวางตอบลูกค้าได้ทันที",
       icon: MessageSquareHeart,
       badge: "ไม่จำกัดครั้ง",
     },
