@@ -57,22 +57,22 @@ const NAV_SECTIONS: Array<{
     ],
   },
   {
-    title: "ขั้นที่ 1 · ตั้งสินค้าที่ต้องการขาย",
+    title: "ขั้นที่ 1 · เลือกรูปแบบการขาย",
     items: [
       {
         href: "/dashboard/quick-sell",
-        label: "ขายสินค้าชิ้นเดียว",
-        shortLabel: "ขายชิ้นเดียว",
+        label: "ขายในนามบุคคล",
+        shortLabel: "ขายในนามบุคคล",
         icon: Tag,
-        tag: "บุคคลทั่วไป",
+        tag: "บุคคล",
         tagClass: "border-teal-200 bg-teal-50 text-teal-700",
       },
       {
         href: "/dashboard/campaigns/new",
-        label: "ตั้งค่าสำหรับร้านค้า",
-        shortLabel: "ร้านค้า / เพจ",
+        label: "ขายในนามเพจ / ร้านค้า",
+        shortLabel: "ขายในนามเพจ",
         icon: FolderKanban,
-        tag: "ร้านค้า",
+        tag: "เพจร้าน",
         tagClass: "border-sky-200 bg-sky-50 text-sky-700",
       },
     ],
@@ -119,17 +119,17 @@ function getPlanLabel(tier: string | undefined): {
   switch (tier) {
     case "personal":
       return {
-        badge: "Personal Pass (฿199)",
+        badge: "Starter Search (฿199)",
         toneClass: "bg-teal-50 text-teal-800 border-teal-200",
       };
     case "pro":
       return {
-        badge: "Shop Pro (฿990/ด.)",
+        badge: "Pro Radar (฿590/ด.)",
         toneClass: "bg-sky-50 text-sky-800 border-sky-200",
       };
     case "agency":
       return {
-        badge: "Business / Agency",
+        badge: "Page & Business",
         toneClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
       };
     default:
@@ -320,8 +320,8 @@ export function DashboardSidebarAccount({
         ) : planTier === "personal" ? (
           <p className="mt-2 text-xs font-medium text-slate-700">
             {formattedExpiry
-              ? `ใช้งานได้ถึง ${formattedExpiry}`
-              : "ตั๋ว 30 วันใช้งานได้ปกติ · เฝ้าได้ 1 ชิ้น"}
+              ? `ใช้งานได้ถึง ${formattedExpiry} · รีเซ็ตค้นหาทุก 5 ชม.`
+              : "ตั๋ว 30 วัน · ค้นหา 10 ครั้ง / รีเซ็ตทุก 5 ชม."}
           </p>
         ) : (
           <p className="mt-2 flex items-center justify-between text-xs font-medium text-slate-700">

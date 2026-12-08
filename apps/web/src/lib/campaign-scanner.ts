@@ -21,12 +21,13 @@ import {
   workspaces,
 } from "@sellsquad/db";
 import { and, eq, inArray } from "drizzle-orm";
-import { CampaignFenceError } from "./campaign-service";
 import {
-  consumeWorkspaceFreeScan,
-  isPlanPaidActive,
-  MAX_FREE_SCANS,
-} from "./member-session";
+  CampaignFenceError,
+  computeCampaignPlanLimits,
+  consumeWorkspaceSearchQuota,
+  extractFacebookGroupSlug,
+} from "./campaign-service";
+import { isPlanPaidActive } from "./member-session";
 
 const execFileAsync = promisify(execFile);
 
@@ -66,7 +67,7 @@ export interface SavedLeadPreview {
   intentLabelTh: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   buyerStage: string;
-  defaultReply: string;
+  defaultReply: string | null;
 }
 
 export interface CampaignScanReport {
@@ -75,9 +76,14 @@ export interface CampaignScanReport {
   trigger: "manual" | "auto_schedule";
   polledAt: string;
   maxPostAgeDays: number;
-  aiEngine: "gemini-2.5-flash" | "thai_smart_fallback";
+  canDraftReplies: boolean;
+  aiEngine: "gemini-2.5-flash" | "thai_smart_fallback" | "intent_only_no_reply";
   enginesUsed: string[];
-  crawleeStatus: "used" | "not_configured" | "skipped_missing_fb_session";
+  crawleeStatus:
+    | "used"
+    | "public_groups_openserp"
+    | "not_configured"
+    | "skipped_missing_fb_session";
   crawleeNote?: string;
   fetchedCount: number;
   duplicateSkippedCount: number;
@@ -86,6 +92,8 @@ export interface CampaignScanReport {
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
   scansRemaining: number;
+  windowSearchesRemaining: number | null;
+  windowResetAt: string | null;
 }
 
 const ENG_MONTHS: Record<string, number> = {
@@ -403,8 +411,10 @@ function resolveFbSessionPath(): string | null {
 async function runSingleFacebookGroupOpenSerpQuery(
   buyerQuery: string,
   limit = 7,
+  siteOverride = "facebook.com/groups",
+  sourceLabelOverride = "Facebook กลุ่มสาธารณะ",
 ): Promise<CandidateSocialPost[]> {
-  const site = "facebook.com/groups";
+  const site = siteOverride;
   const serverUrl = process.env.OPENSERP_URL?.trim();
   const localBin = resolveOpenSerpBinary();
   let items: OpenSerpResultItem[] = [];
@@ -462,13 +472,37 @@ async function runSingleFacebookGroupOpenSerpQuery(
       platform: "facebook",
       postUrl: rawUrl,
       authorName: null,
-      groupOrSourceName: "Facebook กลุ่มสาธารณะ",
+      groupOrSourceName: sourceLabelOverride,
       contentText: text,
       engine: "openserp",
     });
   }
 
   return out;
+}
+
+async function discoverTargetPublicGroupsViaOpenSerp(params: {
+  groupUrls: string[];
+  keywords: string[];
+}): Promise<CandidateSocialPost[]> {
+  const primaryKw = params.keywords.map((k) => k.trim()).find(Boolean) ?? "";
+  const collected: CandidateSocialPost[] = [];
+
+  for (const url of params.groupUrls.slice(0, 5)) {
+    const slug = extractFacebookGroupSlug(url);
+    if (!slug) continue;
+    const groupSite = `facebook.com/groups/${slug}`;
+    const query = primaryKw ? `${primaryKw} ตามหา` : "ตามหา";
+    const hits = await runSingleFacebookGroupOpenSerpQuery(
+      query,
+      6,
+      groupSite,
+      `Facebook กลุ่มเปิด (${slug})`,
+    );
+    collected.push(...hits);
+  }
+
+  return collected;
 }
 
 async function discoverFacebookPostsViaOpenSerp(params: {
@@ -615,25 +649,24 @@ export async function scanCampaignNow(params: {
     );
   }
 
-  const paidActive = isPlanPaidActive(ws);
-  let scansRemaining = paidActive
-    ? 999
-    : Math.max(0, MAX_FREE_SCANS - ws.freeScansUsed);
+  const planLimits = computeCampaignPlanLimits(ws);
+  let canDraftReplies = planLimits.canDraftReplies;
+  let scansRemaining =
+    planLimits.windowSearchesRemaining ??
+    (planLimits.effectiveTier === "free_trial"
+      ? Math.max(0, 3 - ws.freeScansUsed)
+      : 999);
+  let windowSearchesRemaining = planLimits.windowSearchesRemaining;
+  let windowResetAt = planLimits.windowResetAt;
 
-  if (params.trigger === "manual" && !paidActive) {
-    const quota = await consumeWorkspaceFreeScan({
-      memberId: ws.id,
+  if (params.trigger === "manual") {
+    const consumed = await consumeWorkspaceSearchQuota({
       workspaceId: ws.id,
-      isPaidPlan: false,
     });
-    if (!quota.allowed) {
-      throw new CampaignFenceError(
-        402,
-        "QUOTA_EXHAUSTED",
-        "คุณใช้สิทธิ์ทดลองสแกนฟรีครบ 3 ครั้งแล้ว กรุณาอัปเกรดเป็น Personal Pass (฿199) หรือ Shop Pro (฿990) เพื่อสแกนหาลูกค้าไม่จำกัด",
-      );
-    }
-    scansRemaining = quota.scansRemaining;
+    canDraftReplies = consumed.canDraftReplies;
+    scansRemaining = consumed.scansRemaining;
+    windowSearchesRemaining = consumed.windowSearchesRemaining;
+    windowResetAt = consumed.windowResetAt;
   }
 
   const enginesUsed: string[] = [];
@@ -653,20 +686,27 @@ export async function scanCampaignNow(params: {
     });
     rawCollected.push(...openSerpPosts);
 
-    if (campaign.targetGroupUrls.length > 0) {
+    // Public Facebook Group monitoring (*เฉพาะกลุ่มเปิด — Zero Facebook login required!)
+    if (campaign.targetGroupUrls.length > 0 && planLimits.maxDeepGroups > 0) {
+      const publicGroupHits = await discoverTargetPublicGroupsViaOpenSerp({
+        groupUrls: campaign.targetGroupUrls.slice(0, planLimits.maxDeepGroups),
+        keywords: campaign.keywords,
+      });
+      rawCollected.push(...publicGroupHits);
+      crawleeStatus = "public_groups_openserp";
+
       const fbSessionPath = resolveFbSessionPath();
       if (fbSessionPath) {
         const deepPosts = await discoverPostsViaCrawleeWorker({
-          groupUrls: campaign.targetGroupUrls,
+          groupUrls: campaign.targetGroupUrls.slice(
+            0,
+            planLimits.maxDeepGroups,
+          ),
           storageStatePath: fbSessionPath,
         });
         enginesUsed.push("crawlee");
         crawleeStatus = "used";
         rawCollected.push(...deepPosts);
-      } else {
-        crawleeStatus = "skipped_missing_fb_session";
-        crawleeNote =
-          "ใช้ OpenSERP กวาดโพสต์กลุ่ม Facebook สาธารณะแล้ว (หากต้องการให้ Crawlee ล็อกอินเจาะกลุ่มปิด ให้วางไฟล์ fb-session.json ไว้ที่โฟลเดอร์โปรเจกต์)";
       }
     }
   }
@@ -754,33 +794,78 @@ export async function scanCampaignNow(params: {
   }
 
   const toScore = stage1Qualified.slice(0, 8);
-  const aiEngine: CampaignScanReport["aiEngine"] = isGeminiConfigured()
-    ? "gemini-2.5-flash"
-    : "thai_smart_fallback";
+  const aiEngine: CampaignScanReport["aiEngine"] = !canDraftReplies
+    ? "intent_only_no_reply"
+    : isGeminiConfigured()
+      ? "gemini-2.5-flash"
+      : "thai_smart_fallback";
 
   const savedLeads: SavedLeadPreview[] = [];
 
   for (const item of toScore) {
-    // Stage 2: Score buyer intent & draft 3 Thai tones via Gemini 2.5 Flash
-    const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
-      productName: campaign.productName,
-      category: campaign.category,
-      uspHighlights: campaign.uspHighlights,
-      icpPersona: campaign.icpPersona,
-      competitors: campaign.competitors,
-      keywords: campaign.keywords,
-      negativeKeywords: campaign.negativeKeywords,
-      politeParticle: campaign.politeParticle,
-      contactCtaText: campaign.contactCtaText,
-    });
+    // When `!canDraftReplies` (Free / Starter Search ฿199), skip LLM reply generation completely!
+    let intentScore = 75;
+    let intentSummary = `พบโพสต์ที่มีสัญญาณความต้องการซื้อเกี่ยวข้องกับ ${campaign.productName}`;
+    let buyerStage:
+      | "asking_recommendation"
+      | "comparing_competitor"
+      | "having_problem"
+      | "ready_to_buy" = "asking_recommendation";
+    let drafts: {
+      user_review: string;
+      expert_guru: string;
+      polite_admin: string;
+    } | null = null;
 
-    // Strictly discard low-intent / non-buyer posts (< 55)
-    if (scored.intentScore < MIN_QUALIFIED_BUYER_SCORE) {
+    if (canDraftReplies) {
+      const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
+        productName: campaign.productName,
+        category: campaign.category,
+        uspHighlights: campaign.uspHighlights,
+        icpPersona: campaign.icpPersona,
+        competitors: campaign.competitors,
+        keywords: campaign.keywords,
+        negativeKeywords: campaign.negativeKeywords,
+        politeParticle: campaign.politeParticle,
+        contactCtaText: campaign.contactCtaText,
+      });
+      intentScore = scored.intentScore;
+      intentSummary = scored.intentSummary;
+      buyerStage = scored.buyerStage;
+      drafts = scored.drafts;
+    } else {
+      // Deterministic zero-LLM-cost intent calibration without generating comment replies
+      const stageInfo = passesStageOneFilter(item.contentText, {
+        productName: campaign.productName,
+        category: campaign.category,
+        keywords: campaign.keywords,
+        negativeKeywords: campaign.negativeKeywords,
+      });
+      if (!stageInfo.passed) {
+        filteredNoiseCount++;
+        continue;
+      }
+      if (stageInfo.detectedIntentTier === "very_high") {
+        intentScore = 90;
+        buyerStage = "ready_to_buy";
+        intentSummary = `ผู้โพสต์ประกาศตามหา/ตั้งรับซื้อ ${campaign.productName} โดยตรง`;
+      } else if (stageInfo.detectedIntentTier === "high") {
+        intentScore = 78;
+        buyerStage = "comparing_competitor";
+        intentSummary = `ผู้โพสต์กำลังเปรียบเทียบรุ่นหรือตั้งงบตัดสินใจซื้อในหมวด ${campaign.productName}`;
+      } else {
+        intentScore = 62;
+        buyerStage = "asking_recommendation";
+        intentSummary = `ผู้โพสต์กำลังขอคำแนะนำเบื้องต้นเกี่ยวกับ ${campaign.productName}`;
+      }
+    }
+
+    if (intentScore < MIN_QUALIFIED_BUYER_SCORE) {
       filteredNoiseCount++;
       continue;
     }
 
-    const tierMeta = getBuyerIntentTier(scored.intentScore);
+    const tierMeta = getBuyerIntentTier(intentScore);
 
     await db
       .insert(socialPostsRaw)
@@ -802,9 +887,9 @@ export async function scanCampaignNow(params: {
         campaignId: campaign.id,
         externalPostHash: item.externalPostHash,
         productNameSnapshot: campaign.productName,
-        intentScore: scored.intentScore,
-        intentSummary: scored.intentSummary,
-        buyerStage: scored.buyerStage,
+        intentScore,
+        intentSummary,
+        buyerStage,
         status: "new",
       })
       .onConflictDoNothing()
@@ -815,23 +900,25 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
-    await db.insert(leadReplyDrafts).values([
-      {
-        leadId: insertedLead.id,
-        tone: "user_review",
-        replyText: scored.drafts.user_review,
-      },
-      {
-        leadId: insertedLead.id,
-        tone: "expert_guru",
-        replyText: scored.drafts.expert_guru,
-      },
-      {
-        leadId: insertedLead.id,
-        tone: "polite_admin",
-        replyText: scored.drafts.polite_admin,
-      },
-    ]);
+    if (canDraftReplies && drafts) {
+      await db.insert(leadReplyDrafts).values([
+        {
+          leadId: insertedLead.id,
+          tone: "user_review",
+          replyText: drafts.user_review,
+        },
+        {
+          leadId: insertedLead.id,
+          tone: "expert_guru",
+          replyText: drafts.expert_guru,
+        },
+        {
+          leadId: insertedLead.id,
+          tone: "polite_admin",
+          replyText: drafts.polite_admin,
+        },
+      ]);
+    }
 
     savedLeads.push({
       id: insertedLead.id,
@@ -840,12 +927,12 @@ export async function scanCampaignNow(params: {
       postUrl: item.postUrl,
       groupOrSourceName: item.groupOrSourceName ?? null,
       contentText: item.contentText,
-      intentScore: scored.intentScore,
+      intentScore,
       intentLevel: tierMeta.level,
       intentLabelTh: tierMeta.labelTh,
-      intentSummary: scored.intentSummary,
-      buyerStage: scored.buyerStage,
-      defaultReply: scored.drafts[campaign.defaultTone],
+      intentSummary,
+      buyerStage,
+      defaultReply: canDraftReplies && drafts ? drafts[campaign.defaultTone] : null,
     });
   }
 
@@ -864,6 +951,7 @@ export async function scanCampaignNow(params: {
     trigger: params.trigger,
     polledAt: polledAt.toISOString(),
     maxPostAgeDays,
+    canDraftReplies,
     aiEngine,
     enginesUsed,
     crawleeStatus,
@@ -875,6 +963,8 @@ export async function scanCampaignNow(params: {
     newLeadsSavedCount: savedLeads.length,
     newLeads: savedLeads,
     scansRemaining,
+    windowSearchesRemaining,
+    windowResetAt,
   };
 }
 
@@ -903,6 +993,7 @@ export async function runDueScheduledCampaignScans(): Promise<{
 
   for (const row of activeRows) {
     if (!isPlanPaidActive(row.workspace)) continue;
+    if (!computeCampaignPlanLimits(row.workspace).canEnableAutoRadar) continue;
 
     const intervalMs = Math.max(5, row.campaign.pollIntervalMinutes) * 60_000;
     const lastMs = row.campaign.lastPolledAt

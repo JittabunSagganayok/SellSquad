@@ -11,6 +11,7 @@ import {
   Filter,
   Inbox,
   Loader2,
+  Lock,
   MessageSquareHeart,
   RotateCcw,
   Search,
@@ -483,13 +484,13 @@ export default function LeadInboxPage() {
                 className="inline-flex items-center gap-1.5 rounded-2xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700"
               >
                 <Tag className="h-3.5 w-3.5" />
-                ลงขายเฉพาะชิ้น (บุคคลทั่วไป)
+                ขายในนามบุคคล
               </Link>
               <Link
                 href="/dashboard/campaigns/new"
                 className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                สร้างแคมเปญร้านค้า / แบรนด์
+                ขายในนามเพจ / ร้านค้า
               </Link>
             </div>
           ) : (
@@ -514,7 +515,9 @@ export default function LeadInboxPage() {
             const currentDraft =
               lead.drafts[activeTone] ||
               lead.drafts.polite_admin ||
-              lead.drafts.user_review;
+              lead.drafts.user_review ||
+              lead.drafts.expert_guru;
+            const hasReplyDrafts = Boolean(currentDraft);
             const statusMeta = getStatusBadge(lead.status);
             const platformMeta = getPlatformStyle(lead.platform);
             const isUpdating = updatingLeadId === lead.id;
@@ -583,42 +586,62 @@ export default function LeadInboxPage() {
                   {lead.intentSummary}
                 </p>
 
-                {/* 3-Tone Reply Switcher */}
+                {/* 3-Tone Reply Switcher (Pro Radar / Page & Business) or Search-Only Action Bar (Starter / Free) */}
                 <div className="mt-4 rounded-2xl bg-gradient-to-br from-sky-50/80 to-indigo-50/80 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800">
-                      <MessageSquareHeart className="h-4 w-4 text-sky-600" />
-                      ร่างคำตอบภาษาไทย (เลือกสลับโทนได้):
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          ["user_review", "ผู้ใช้จริงแนะนำ"],
-                          ["expert_guru", "กูรูให้ความรู้"],
-                          ["polite_admin", "ผู้ขาย / แอดมินสุภาพ"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() =>
-                            setSelectedTone({ ...selectedTone, [lead.id]: key })
-                          }
-                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                            activeTone === key
-                              ? "bg-sky-600 text-white shadow-2xs"
-                              : "bg-white text-slate-600 hover:bg-sky-100/60"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  {hasReplyDrafts ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800">
+                          <MessageSquareHeart className="h-4 w-4 text-sky-600" />
+                          ร่างคำตอบภาษาไทย (เลือกสลับโทนได้):
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              ["user_review", "ผู้ใช้จริงแนะนำ"],
+                              ["expert_guru", "กูรูให้ความรู้"],
+                              ["polite_admin", "ผู้ขาย / แอดมินสุภาพ"],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() =>
+                                setSelectedTone({
+                                  ...selectedTone,
+                                  [lead.id]: key,
+                                })
+                              }
+                              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                                activeTone === key
+                                  ? "bg-sky-600 text-white shadow-2xs"
+                                  : "bg-white text-slate-600 hover:bg-sky-100/60"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
 
-                  <p className="font-body mt-3 rounded-xl bg-white/95 p-3.5 text-sm leading-relaxed text-slate-800 shadow-2xs">
-                    {currentDraft}
-                  </p>
+                      <p className="font-body mt-3 rounded-xl bg-white/95 p-3.5 text-sm leading-relaxed text-slate-800 shadow-2xs">
+                        {currentDraft}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/70 bg-white/90 px-3.5 py-2.5 text-xs text-slate-600">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        แพ็กเกจเริ่มต้นยังไม่รวมการร่างข้อความตอบคอมเมนต์
+                      </span>
+                      <Link
+                        href="/dashboard/billing"
+                        className="font-bold text-sky-700 hover:underline"
+                      >
+                        ปลดล็อก AI ร่างตอบ 3 โทน + เฝ้าโพสต์แจ้งเตือน LINE (Pro Radar ฿590) →
+                      </Link>
+                    </div>
+                  )}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
                     {/* Left: DB Status Mutation Buttons */}
@@ -690,25 +713,27 @@ export default function LeadInboxPage() {
                       )}
                     </div>
 
-                    {/* Right: Copy Reply + Open Source Post */}
+                    {/* Right: Copy Reply (only if drafts exist) + Open Source Post */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopyDraft(lead, currentDraft)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                      >
-                        {copiedId === lead.id ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            คัดลอกแล้ว!
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            คัดลอกคำตอบ
-                          </>
-                        )}
-                      </button>
+                      {hasReplyDrafts && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyDraft(lead, currentDraft)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                        >
+                          {copiedId === lead.id ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              คัดลอกแล้ว!
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              คัดลอกคำตอบ
+                            </>
+                          )}
+                        </button>
+                      )}
 
                       <a
                         href={lead.postUrl}

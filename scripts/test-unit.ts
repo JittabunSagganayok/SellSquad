@@ -8,11 +8,14 @@ import {
   isFacebookPostPermalink,
   isPostWithinMaxAgeDays,
 } from "../apps/web/src/lib/campaign-scanner.ts";
+import { extractFacebookGroupSlug } from "../apps/web/src/lib/campaign-service.ts";
 import { normalizeThaiPhoneToE164 } from "../packages/auth/src/index.ts";
 import {
   CREDIT_TOPUP_PACKS,
   FREE_TRIAL_PLAN,
+  SEARCH_WINDOW_HOURS,
   SELLSQUAD_PLANS,
+  STARTER_SEARCHES_PER_WINDOW,
 } from "../packages/billing/src/plans.ts";
 import {
   consumeOneFreeScan,
@@ -461,51 +464,84 @@ async function main() {
   // -------------------------------------------------------------------------
   // Module 4: Pricing Tiers & Feature Fence Invariants (TC-BILL-01 .. 04)
   // -------------------------------------------------------------------------
-  console.log("\n💰 Module 4: Hybrid C2C/B2B Pricing & Feature Fence Rules");
+  console.log("\n💰 Module 4: Seller Modes, 5-Hour Search Quota & Feature Fence Rules");
 
   await runCase(
     "TC-BILL-01",
-    "โหมดทดลองฟรีจำกัด 3 ครั้ง และปลดล็อก 2 โพสต์แรก/ครั้ง ส่วน Personal Pass = 199฿ ตั๋ว 30 วัน",
+    "โหมดทดลองฟรีจำกัด 3 ครั้ง ตัด AI ร่างตอบ · แพ็กเริ่มต้น Starter Search = 199฿ / 30 วัน จำกัด 10 ค้นหาต่อรอบ 5 ชม.",
     () => {
       assert.equal(FREE_TRIAL_PLAN.priceThb, 0);
       assert.equal(FREE_TRIAL_PLAN.freeLiveScansTotal, 3);
       assert.equal(FREE_TRIAL_PLAN.unlockedResultsPerScan, 2);
+      assert.equal(FREE_TRIAL_PLAN.canDraftReplies, false);
 
       assert.equal(SELLSQUAD_PLANS.personal.priceThb, 199);
       assert.equal(SELLSQUAD_PLANS.personal.billingMode, "one_time_30d");
       assert.equal(SELLSQUAD_PLANS.personal.maxCampaigns, 1);
+      assert.equal(
+        SELLSQUAD_PLANS.personal.searchLimitPerWindow,
+        STARTER_SEARCHES_PER_WINDOW,
+      );
+      assert.equal(SELLSQUAD_PLANS.personal.searchLimitPerWindow, 10);
+      assert.equal(
+        SELLSQUAD_PLANS.personal.searchWindowHours,
+        SEARCH_WINDOW_HOURS,
+      );
+      assert.equal(SELLSQUAD_PLANS.personal.searchWindowHours, 5);
     },
   );
 
   await runCase(
     "TC-BILL-02",
-    "Feature Fence: แพ็ก 199฿ ห้ามเจาะลึกกลุ่ม FB และห้ามเปิด Auto-Inbox เพจร้าน",
+    "Feature Fence: Starter Search (199฿) ตัดการสร้างข้อความตอบกลับ, ปิดบอทเฝ้าโพสต์/แจ้งเตือน LINE และห้ามใส่ลิงก์กลุ่มเปิด",
     () => {
+      assert.equal(SELLSQUAD_PLANS.personal.canDraftReplies, false);
+      assert.equal(SELLSQUAD_PLANS.personal.canEnableAutoRadar, false);
+      assert.equal(SELLSQUAD_PLANS.personal.canLineAlert, false);
       assert.equal(SELLSQUAD_PLANS.personal.maxDeepGroups, 0);
       assert.equal(SELLSQUAD_PLANS.personal.autoInboxLimit, null);
-      assert.equal(SELLSQUAD_PLANS.personal.pollIntervalMinutes, 180);
     },
   );
 
   await runCase(
     "TC-BILL-03",
-    "แพ็ก Shop Pro (990฿/เดือน) เปิดเจาะลึก 5 กลุ่ม + Auto-Inbox 1,500 แชท/เดือน",
+    "แพ็ก Pro Radar (590฿/เดือน) ปลดล็อกเฝ้ารอโพสต์ทุก 30 นาที + แจ้งเตือน LINE + ร่างตอบคอมเมนต์ + เฝ้ากลุ่มเปิด FB 5 กลุ่ม",
     () => {
-      assert.equal(SELLSQUAD_PLANS.pro.priceThb, 990);
+      assert.equal(SELLSQUAD_PLANS.pro.priceThb, 590);
       assert.equal(SELLSQUAD_PLANS.pro.billingMode, "monthly_subscription");
+      assert.equal(SELLSQUAD_PLANS.pro.searchLimitPerWindow, null);
+      assert.equal(SELLSQUAD_PLANS.pro.canEnableAutoRadar, true);
+      assert.equal(SELLSQUAD_PLANS.pro.canLineAlert, true);
+      assert.equal(SELLSQUAD_PLANS.pro.canDraftReplies, true);
+      assert.equal(SELLSQUAD_PLANS.pro.pollIntervalMinutes, 30);
       assert.equal(SELLSQUAD_PLANS.pro.maxCampaigns, 3);
       assert.equal(SELLSQUAD_PLANS.pro.maxDeepGroups, 5);
-      assert.equal(SELLSQUAD_PLANS.pro.autoInboxLimit, 1500);
+
+      // Verify Facebook Public Group URL parser accepts valid group links and rejects pages/non-FB
+      assert.equal(
+        extractFacebookGroupSlug("https://www.facebook.com/groups/rolexmarketth/?ref=share"),
+        "rolexmarketth",
+      );
+      assert.equal(
+        extractFacebookGroupSlug("https://www.facebook.com/somebrandpage"),
+        null,
+      );
+      assert.equal(
+        extractFacebookGroupSlug("https://pantip.com/groups/123"),
+        null,
+      );
     },
   );
 
   await runCase(
     "TC-BILL-04",
-    "แพ็ก Business / Agency (2,490฿/เดือน) รองรับ 10 แคมเปญ 5 ที่นั่ง และแชทไม่จำกัด",
+    "แพ็ก Page & Business (1,990฿/เดือน) เฝ้าโพสต์ทุก 15 นาที รองรับ 10 รายการ 20 กลุ่มเปิด 5 ที่นั่ง และตอบแชทเพจไม่จำกัด",
     () => {
-      assert.equal(SELLSQUAD_PLANS.agency.priceThb, 2490);
+      assert.equal(SELLSQUAD_PLANS.agency.priceThb, 1990);
+      assert.equal(SELLSQUAD_PLANS.agency.pollIntervalMinutes, 15);
       assert.equal(SELLSQUAD_PLANS.agency.maxCampaigns, 10);
       assert.equal(SELLSQUAD_PLANS.agency.maxDeepGroups, 20);
+      assert.equal(SELLSQUAD_PLANS.agency.canDraftReplies, true);
       assert.equal(SELLSQUAD_PLANS.agency.autoInboxLimit, "unlimited");
       assert.equal(SELLSQUAD_PLANS.agency.teamSeats, 5);
       assert.equal(CREDIT_TOPUP_PACKS.pack_10.priceThb, 690);

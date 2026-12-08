@@ -5,13 +5,18 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Copy,
   Edit3,
   ExternalLink,
   Loader2,
+  Lock,
   Power,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   X,
@@ -26,6 +31,8 @@ interface CampaignRecord {
   uspHighlights: string;
   icpPersona: string;
   keywords: string[];
+  negativeKeywords?: string[];
+  targetGroupUrls?: string[];
   politeParticle: string;
   contactCtaText: string | null;
   radarEnabled: boolean;
@@ -38,8 +45,15 @@ interface PlanLimitsInfo {
   effectiveTier: "free_trial" | "personal" | "pro" | "agency";
   planLabelTh: string;
   canEnableAutoRadar: boolean;
+  canLineAlert?: boolean;
+  canDraftReplies?: boolean;
   maxCampaigns: number;
+  maxDeepGroups?: number;
   pollIntervalMinutes: number;
+  searchLimitPerWindow?: number | null;
+  searchWindowHours?: number;
+  windowSearchesRemaining?: number | null;
+  windowResetAt?: string | null;
   maxProductSwitches: number | null;
   productSwitchesRemaining: number | null;
 }
@@ -53,7 +67,7 @@ interface SavedLeadPreview {
   intentScore: number;
   intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
-  defaultReply: string;
+  defaultReply: string | null;
 }
 
 function getQuickSellIntentBadge(
@@ -83,12 +97,15 @@ function getQuickSellIntentBadge(
 interface CampaignScanReport {
   campaignId: string;
   productName: string;
+  canDraftReplies?: boolean;
   fetchedCount: number;
   duplicateSkippedCount: number;
   filteredNoiseCount: number;
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
   scansRemaining: number;
+  windowSearchesRemaining?: number | null;
+  windowResetAt?: string | null;
 }
 
 const ITEM_TYPES = [
@@ -100,16 +117,21 @@ const ITEM_TYPES = [
   "คอนโด / บ้าน",
 ] as const;
 
+const DEFAULT_NEGATIVE_KEYWORDS = "รับตัวแทน, ผ่อนไปใช้ไป, รับจำนำ";
+
 const UPGRADE_ERROR_CODES = new Set([
   "UPGRADE_REQUIRED",
   "QUOTA_EXHAUSTED",
+  "SEARCH_WINDOW_LIMIT_REACHED",
+  "DEEP_GROUPS_NOT_ALLOWED",
+  "DEEP_GROUPS_LIMIT_EXCEEDED",
   "MAX_CAMPAIGNS_REACHED",
   "PRODUCT_SWITCH_LIMIT_REACHED",
 ]);
 
 /**
  * Automatically builds high-recall buyer keywords from a plain item name
- * so individual sellers never have to configure boolean/SEO keywords manually.
+ * so individual sellers can search immediately, while still allowing optional extra filter keywords.
  */
 function buildQuickSellKeywords(rawItemName: string): string[] {
   const parts = rawItemName
@@ -120,7 +142,6 @@ function buildQuickSellKeywords(rawItemName: string): string[] {
   const keywords = new Set<string>();
   for (const part of parts) {
     keywords.add(part);
-    // Also extract distinct brand/model words (>= 3 chars, not pure year/number)
     const tokens = part
       .split(/\s+/)
       .map((t) => t.trim())
@@ -138,8 +159,8 @@ function buildQuickSellKeywords(rawItemName: string): string[] {
   return Array.from(keywords).slice(0, 5);
 }
 
-function formatThaiTime(iso: string | null): string {
-  if (!iso) return "ยังไม่เคยสแกน";
+function formatThaiTime(iso: string | null | undefined): string {
+  if (!iso) return "ยังไม่เคยค้นหา";
   try {
     return new Date(iso).toLocaleString("th-TH", {
       day: "numeric",
@@ -148,7 +169,19 @@ function formatThaiTime(iso: string | null): string {
       minute: "2-digit",
     });
   } catch {
-    return "เพิ่งสแกน";
+    return "เพิ่งค้นหา";
+  }
+}
+
+function formatResetClock(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  try {
+    return new Date(iso).toLocaleTimeString("th-TH", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return null;
   }
 }
 
@@ -166,6 +199,14 @@ export default function QuickSellPage() {
   const [contactInfo, setContactInfo] = useState("");
   const [politeParticle, setPoliteParticle] = useState("ครับ");
   const [maxPostAgeDays, setMaxPostAgeDays] = useState<number>(30);
+
+  // Optional search filtering fields for individual sellers
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [extraKeywords, setExtraKeywords] = useState("");
+  const [negativeKeywordsText, setNegativeKeywordsText] = useState(
+    DEFAULT_NEGATIVE_KEYWORDS,
+  );
+  const [targetGroupUrlsText, setTargetGroupUrlsText] = useState("");
 
   const [submittingAndScanning, setSubmittingAndScanning] = useState(false);
   const [scanningId, setScanningId] = useState<string | null>(null);
@@ -222,6 +263,10 @@ export default function QuickSellPage() {
     setContactInfo("");
     setPoliteParticle("ครับ");
     setMaxPostAgeDays(30);
+    setExtraKeywords("");
+    setNegativeKeywordsText(DEFAULT_NEGATIVE_KEYWORDS);
+    setTargetGroupUrlsText("");
+    setShowAdvancedFilters(false);
     setErrorState(null);
   }
 
@@ -237,6 +282,28 @@ export default function QuickSellPage() {
     setContactInfo(record.contactCtaText ?? "");
     setPoliteParticle(record.politeParticle || "ครับ");
     setMaxPostAgeDays(record.maxPostAgeDays ?? 30);
+
+    const autoSet = new Set(
+      buildQuickSellKeywords(record.productName).map((k) => k.toLowerCase()),
+    );
+    const customKws = (record.keywords ?? []).filter(
+      (k) => !autoSet.has(k.toLowerCase()),
+    );
+    setExtraKeywords(customKws.join(", "));
+
+    const negJoined = (record.negativeKeywords ?? []).join(", ");
+    setNegativeKeywordsText(negJoined || DEFAULT_NEGATIVE_KEYWORDS);
+
+    const groupsJoined = (record.targetGroupUrls ?? []).join("\n");
+    setTargetGroupUrlsText(groupsJoined);
+
+    if (
+      customKws.length > 0 ||
+      groupsJoined.length > 0 ||
+      (negJoined && negJoined !== DEFAULT_NEGATIVE_KEYWORDS)
+    ) {
+      setShowAdvancedFilters(true);
+    }
 
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -259,17 +326,21 @@ export default function QuickSellPage() {
         setErrorState({
           message:
             scanData.error ??
-            `บันทึกรายการ "${labelName}" แล้ว แต่ยังสแกนไม่ได้ในขณะนี้`,
+            `บันทึกรายการ "${labelName}" แล้ว แต่ยังค้นหาโพสต์ไม่ได้ในขณะนี้`,
           needsUpgrade: UPGRADE_ERROR_CODES.has(scanData.code ?? ""),
         });
+        await loadItems();
         return;
       }
 
       setScanReport(scanData.report);
+      const hasReplies = Boolean(scanData.report.canDraftReplies);
       setStatusMessage(
         scanData.report.newLeadsSavedCount > 0
-          ? `เจอโพสต์คนกำลังมองหา "${labelName}" ใหม่ ${scanData.report.newLeadsSavedCount} รายการ! กดคัดลอกข้อความด้านล่างไปทักขายได้เลย`
-          : `สแกน "${labelName}" เรียบร้อยแล้ว (ดึงโพสต์จริง ${scanData.report.fetchedCount} รายการ · ยังไม่มีโพสต์ใหม่เพิ่มจากรอบก่อน)`,
+          ? hasReplies
+            ? `พบโพสต์คนกำลังตามหา "${labelName}" ใหม่ ${scanData.report.newLeadsSavedCount} รายการ! กดคัดลอกข้อความด้านล่างไปตอบคอมเมนต์ได้เลย`
+            : `พบโพสต์คนกำลังตามหา "${labelName}" ใหม่ ${scanData.report.newLeadsSavedCount} รายการ! กดปุ่มเปิดโพสต์ด้านล่างเพื่อไปคอมเมนต์หรือทักคนซื้อได้ทันที`
+          : `ค้นหาโพสต์ "${labelName}" เรียบร้อยแล้ว (ตรวจสอบโพสต์จริง ${scanData.report.fetchedCount} รายการ · ยังไม่มีโพสต์ใหม่เพิ่มจากรอบก่อน)`,
       );
       await loadItems();
     } finally {
@@ -288,16 +359,36 @@ export default function QuickSellPage() {
     setErrorState(null);
 
     const autoKeywords = buildQuickSellKeywords(cleanName);
+    const parsedExtraKeywords = extraKeywords
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const mergedKeywords = Array.from(
+      new Set([
+        ...(autoKeywords.length > 0 ? autoKeywords : [cleanName]),
+        ...parsedExtraKeywords,
+      ]),
+    );
+
+    const parsedNegativeKeywords = negativeKeywordsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const parsedGroupUrls = targetGroupUrlsText
+      .split(/\r?\n|,/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     const payload = {
       productName: cleanName,
-      category: `ปล่อยของมือสอง · ${itemType}`,
+      category: `ขายในนามบุคคล · ${itemType}`,
       uspHighlights: cleanDetails,
-      icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือขอคำแนะนำซื้อ ${cleanName}`,
+      icpPersona: `ผู้ที่กำลังโพสต์ตามหา ตั้งรับ หรือขอคำแนะนำซื้อ ${cleanName}`,
       competitors: [],
-      keywords: autoKeywords.length > 0 ? autoKeywords : [cleanName],
-      // C2C mode never blocks "มือสอง" or "ส่งต่อ" because C2C buyers actively search those words!
-      negativeKeywords: ["รับตัวแทน", "ผ่อนไปใช้ไป", "รับจำนำ"],
-      targetGroupUrls: [],
+      keywords: mergedKeywords,
+      negativeKeywords: parsedNegativeKeywords,
+      targetGroupUrls: parsedGroupUrls,
       defaultTone: "polite_admin" as const,
       politeParticle,
       contactCtaText: contactInfo.trim(),
@@ -345,7 +436,7 @@ export default function QuickSellPage() {
       resetForm();
       await loadItems();
 
-      // Immediately scan live social posts right after saving!
+      // Immediately search live social posts right after saving!
       await runScanForCampaign(targetId, savedName);
     } catch {
       setErrorState({
@@ -376,7 +467,8 @@ export default function QuickSellPage() {
 
       if (!res.ok || !data.ok) {
         setErrorState({
-          message: data.error ?? "ไม่สามารถเปลี่ยนสถานะบอทเฝ้าอัตโนมัติได้",
+          message:
+            data.error ?? "ไม่สามารถเปลี่ยนสถานะระบบเฝ้ารอโพสต์อัตโนมัติได้",
           needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
         });
         return;
@@ -384,8 +476,8 @@ export default function QuickSellPage() {
 
       setStatusMessage(
         !record.radarEnabled
-          ? `เปิดบอทช่วยส่องคนหาซื้อ "${record.productName}" อัตโนมัติทุก ${record.pollIntervalMinutes} นาทีแล้ว`
-          : `พักบอทอัตโนมัติของ "${record.productName}" ชั่วคราวแล้ว`,
+          ? `เปิดระบบเฝ้ารอโพสต์ "${record.productName}" ทุก ${record.pollIntervalMinutes} นาที พร้อมแจ้งเตือนทาง LINE แล้ว`
+          : `พักระบบเฝ้ารอโพสต์อัตโนมัติของ "${record.productName}" ชั่วคราวแล้ว`,
       );
       await loadItems();
     } finally {
@@ -396,7 +488,7 @@ export default function QuickSellPage() {
   async function handleDelete(record: CampaignRecord) {
     const note =
       planLimits?.effectiveTier === "personal"
-        ? "\n(การลบในตั๋ว Personal Pass จะนับเป็นการใช้สิทธิ์เปลี่ยนสินค้า 1 ครั้ง)"
+        ? "\n(การลบในแพ็กเกจ Starter Search จะนับเป็นการใช้สิทธิ์สลับเปลี่ยนสินค้า 1 ครั้ง)"
         : "";
     if (!window.confirm(`ลบรายการ "${record.productName}" หรือไม่?${note}`)) {
       return;
@@ -438,26 +530,28 @@ export default function QuickSellPage() {
     setTimeout(() => setCopiedLeadId(null), 2000);
   }
 
+  const deepGroupsLocked = (planLimits?.maxDeepGroups ?? 0) === 0;
   const quotaFullForNew =
     !editingId && planLimits !== null && items.length >= planLimits.maxCampaigns;
+  const resetClockLabel = formatResetClock(planLimits?.windowResetAt);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header tailored for individual / C2C sellers in formal Thai */}
+      {/* Header tailored for Selling as an Individual */}
       <div>
         <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           <Tag className="h-3.5 w-3.5" />
-          สำหรับผู้ขายรายบุคคล · สินค้าเฉพาะชิ้น
+          ขายในนามบุคคล · เฟซบุ๊กส่วนตัว / นายหน้า / เจ้าของขายเอง
         </div>
         <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-          ลงขายเฉพาะชิ้น — ค้นหาผู้ต้องการซื้อทันที
+          ขายในนามบุคคล — ค้นหาและเฝ้าโพสต์คนต้องการซื้อ
         </h1>
         <p className="font-body mt-1 text-sm text-slate-500">
-          กรอกรายละเอียดสินค้าเพียง 3 ช่อง ระบบจะค้นหาผู้ที่กำลังประกาศตามหาหรือต้องการซื้อบน Facebook พร้อมร่างข้อความติดต่อกลับให้โดยอัตโนมัติ
+          กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที และสามารถเปิดระบุคำกรองค้นหาเพิ่มเติมหรือลิงก์กลุ่ม Facebook (*เฉพาะกลุ่มเปิด) ได้ตามต้องการ
         </p>
       </div>
 
-      {/* Compact Quota Bar */}
+      {/* Compact Quota & Package Status Bar */}
       {planLimits && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-xs shadow-2xs">
           <div className="flex flex-wrap items-center gap-2">
@@ -465,12 +559,26 @@ export default function QuickSellPage() {
               {planLimits.planLabelTh}
             </span>
             <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-              ของที่ตั้งขายอยู่: {items.length} / {planLimits.maxCampaigns} ชิ้น
+              สินค้าที่ติดตาม: {items.length} / {planLimits.maxCampaigns} ชิ้น
             </span>
+
+            {planLimits.searchLimitPerWindow != null && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">
+                <Clock className="h-3.5 w-3.5 text-sky-600" />
+                โควตาค้นหารอบ {planLimits.searchWindowHours ?? 5} ชม.: เหลือ{" "}
+                <strong>
+                  {planLimits.windowSearchesRemaining ??
+                    planLimits.searchLimitPerWindow}
+                </strong>{" "}
+                / {planLimits.searchLimitPerWindow} ครั้ง
+                {resetClockLabel ? ` (รีเซ็ต ${resetClockLabel} น.)` : ""}
+              </span>
+            )}
+
             {planLimits.effectiveTier === "personal" &&
               planLimits.maxProductSwitches !== null && (
                 <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                  เปลี่ยนชิ้นใหม่ได้อีก {planLimits.productSwitchesRemaining} /{" "}
+                  สลับสินค้าได้อีก {planLimits.productSwitchesRemaining} /{" "}
                   {planLimits.maxProductSwitches} ครั้ง
                 </span>
               )}
@@ -481,7 +589,9 @@ export default function QuickSellPage() {
               href="/dashboard/billing"
               className="inline-flex items-center gap-1 font-bold text-teal-700 hover:text-teal-800"
             >
-              ซื้อตั๋ว 30 วัน (฿199) ให้บอทเฝ้า 24 ชม.
+              {planLimits.effectiveTier === "personal"
+                ? "อัปเกรด Pro Radar (฿590) เฝ้าโพสต์ + แจ้งเตือน LINE + AI ร่างตอบ"
+                : "ดูแพ็กเกจเริ่มต้น (฿199) / Pro Radar (฿590)"}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -499,7 +609,7 @@ export default function QuickSellPage() {
               href="/dashboard/billing"
               className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
             >
-              ปลดล็อกตั๋ว ฿199
+              ดูแพ็กเกจอัปเกรด
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -518,7 +628,7 @@ export default function QuickSellPage() {
           <Loader2 className="h-5 w-5 shrink-0 animate-spin text-teal-600" />
           <div>
             <p className="font-bold">
-              กำลังสแกนหากลุ่ม Facebook และคัดกรองโพสต์คนอยากซื้อ...
+              กำลังค้นหากลุ่ม Facebook และคัดกรองโพสต์ผู้ที่ต้องการซื้อ...
             </p>
             <p className="text-xs text-teal-700">
               กรุณารอสักครู่ (ประมาณ 5–10 วินาที) อย่าเพิ่งปิดหน้านี้ครับ
@@ -530,15 +640,15 @@ export default function QuickSellPage() {
       {loading && (
         <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-6 text-sm font-medium text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
-          กำลังโหลดรายการของที่ตั้งขาย...
+          กำลังโหลดรายการสินค้าของคุณ...
         </div>
       )}
 
-      {/* Active Item(s) Currently Monitored */}
+      {/* Active Item(s) Currently Saved */}
       {!loading && items.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-slate-800">
-            รายการสินค้าที่กำลังติดตาม ({items.length})
+            รายการสินค้าของคุณ ({items.length})
           </h2>
 
           <div className="grid gap-3">
@@ -567,11 +677,16 @@ export default function QuickSellPage() {
                         {item.radarEnabled ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            บอทเฝ้าอัตโนมัติทุก {item.pollIntervalMinutes} นาที
+                            เฝ้ารอโพสต์ทุก {item.pollIntervalMinutes} นาที + แจ้งเตือน LINE
                           </span>
                         ) : (
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                            โหมดกดสแกนเอง
+                            โหมดกดค้นหาเอง
+                          </span>
+                        )}
+                        {(item.targetGroupUrls?.length ?? 0) > 0 && (
+                          <span className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                            เฝ้า {item.targetGroupUrls?.length} กลุ่มเปิด FB
                           </span>
                         )}
                       </div>
@@ -579,7 +694,7 @@ export default function QuickSellPage() {
                         {item.uspHighlights}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        สแกนล่าสุด: {formatThaiTime(item.lastPolledAt)}
+                        ค้นหาล่าสุด: {formatThaiTime(item.lastPolledAt)}
                       </p>
                     </div>
 
@@ -595,12 +710,12 @@ export default function QuickSellPage() {
                         {isScanning ? (
                           <>
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            กำลังส่องหาคนซื้อ...
+                            กำลังค้นหาโพสต์...
                           </>
                         ) : (
                           <>
                             <Search className="h-3.5 w-3.5" />
-                            สแกนหาคนซื้อตอนนี้
+                            กดค้นหาคนซื้อตอนนี้
                           </>
                         )}
                       </button>
@@ -614,12 +729,12 @@ export default function QuickSellPage() {
                         {planLimits?.maxCampaigns === 1 ? (
                           <>
                             <RefreshCw className="h-3.5 w-3.5" />
-                            แก้ไข / เปลี่ยนของชิ้นใหม่
+                            แก้ไข / สลับสินค้า
                           </>
                         ) : (
                           <>
                             <Edit3 className="h-3.5 w-3.5" />
-                            แก้ไข
+                            แก้ไข / ตัวกรอง
                           </>
                         )}
                       </button>
@@ -632,10 +747,15 @@ export default function QuickSellPage() {
                       >
                         {busyId === item.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : !planLimits?.canEnableAutoRadar &&
+                          !item.radarEnabled ? (
+                          <Lock className="h-3.5 w-3.5 text-amber-600" />
                         ) : (
                           <Power className="h-3.5 w-3.5" />
                         )}
-                        {item.radarEnabled ? "พักบอท" : "เปิดบอท 24 ชม."}
+                        {item.radarEnabled
+                          ? "พักการเฝ้าโพสต์"
+                          : "เฝ้าโพสต์ + แจ้งเตือน LINE"}
                       </button>
 
                       <button
@@ -660,16 +780,16 @@ export default function QuickSellPage() {
         </section>
       )}
 
-      {/* Instant Discovered Buyers & 1-Click Copy Reply right on the same page */}
+      {/* Instant Discovered Buyers on the same page */}
       {scanReport && (
         <section className="space-y-3 rounded-3xl border border-teal-200 bg-teal-50/50 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                โพสต์คนกำลังมองหา &ldquo;{scanReport.productName}&rdquo;
+                โพสต์ผู้ที่กำลังต้องการซื้อ &ldquo;{scanReport.productName}&rdquo;
               </h2>
               <p className="text-xs text-slate-600">
-                พบโพสต์ที่เกี่ยวข้อง {scanReport.fetchedCount} รายการ · คัดคนอยากซื้อใหม่{" "}
+                ตรวจพบโพสต์ที่เกี่ยวข้อง {scanReport.fetchedCount} รายการ · คัดผู้ซื้อรายใหม่{" "}
                 <strong className="text-teal-800">
                   {scanReport.newLeadsSavedCount} รายการ
                 </strong>
@@ -679,18 +799,18 @@ export default function QuickSellPage() {
               href="/dashboard/leads"
               className="text-xs font-bold text-teal-700 hover:underline"
             >
-              ดูประวัติทั้งหมดในถาดลูกค้า →
+              ดูประวัติทั้งหมดในรายชื่อคนอยากซื้อ →
             </Link>
           </div>
 
           {scanReport.newLeads.length === 0 ? (
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-600">
-              รอบนี้ยังไม่มีโพสต์ใหม่เพิ่มจากที่เคยเก็บไว้แล้ว สามารถเปิดดูโพสต์ที่จับได้ก่อนหน้าในหน้า{" "}
+              รอบนี้ยังไม่มีโพสต์ใหม่เพิ่มจากที่เคยบันทึกไว้แล้ว สามารถเปิดดูโพสต์ที่พบก่อนหน้าได้ที่หน้า{" "}
               <Link
                 href="/dashboard/leads"
                 className="font-bold text-teal-700 underline"
               >
-                ถาดลูกค้าพร้อมซื้อ
+                รายชื่อคนอยากซื้อ
               </Link>{" "}
               ได้เลยครับ
             </div>
@@ -728,46 +848,73 @@ export default function QuickSellPage() {
                     &ldquo;{lead.contentText}&rdquo;
                   </p>
 
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/90 p-3">
-                    <p className="text-[11px] font-bold text-slate-500">
-                      ข้อความทักขายที่ AI ร่างให้:
-                    </p>
-                    <p className="font-body mt-1 text-xs leading-relaxed text-slate-800">
-                      {lead.defaultReply}
-                    </p>
+                  {lead.defaultReply ? (
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/90 p-3">
+                      <p className="text-[11px] font-bold text-slate-500">
+                        ข้อความตอบคอมเมนต์ที่ AI ร่างให้:
+                      </p>
+                      <p className="font-body mt-1 text-xs leading-relaxed text-slate-800">
+                        {lead.defaultReply}
+                      </p>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyReply(lead.id, lead.defaultReply)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyReply(lead.id, lead.defaultReply ?? "")
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          {copiedLeadId === lead.id ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              คัดลอกแล้ว!
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              คัดลอกข้อความตอบคอมเมนต์
+                            </>
+                          )}
+                        </button>
+
+                        <a
+                          href={lead.postUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                        >
+                          เปิดโพสต์ไปทักคนซื้อ
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <Link
+                        href="/dashboard/billing"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-teal-700"
                       >
-                        {copiedLeadId === lead.id ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            คัดลอกแล้ว!
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            คัดลอกข้อความทักขาย
-                          </>
-                        )}
-                      </button>
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        <span>
+                          ปลดล็อก AI ร่างตอบคอมเมนต์ + เฝ้ารอโพสต์แจ้งเตือนทาง LINE ในแพ็กเกจ{" "}
+                          <strong className="text-teal-700">
+                            Pro Radar (฿590/เดือน)
+                          </strong>
+                        </span>
+                      </Link>
 
                       <a
                         href={lead.postUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
                       >
                         เปิดโพสต์ไปทักคนซื้อ
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -775,7 +922,7 @@ export default function QuickSellPage() {
         </section>
       )}
 
-      {/* Ultra-Simple 3-Field Quick-Sell Form */}
+      {/* Individual Seller Form: 3 Fast Fields + Optional Search Filter Drawer */}
       <form
         ref={formRef}
         onSubmit={(e) => void handleSaveAndScan(e)}
@@ -785,13 +932,13 @@ export default function QuickSellPage() {
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {editingId
-                ? "แก้ไขรายละเอียด / เปลี่ยนรายการสินค้า"
-                : "กรอกข้อมูลสินค้าที่ต้องการขาย (3 ช่อง)"}
+                ? "แก้ไขรายละเอียด / ปรับตัวกรองการค้นหา"
+                : "ข้อมูลสินค้าที่ต้องการขายในนามบุคคล"}
             </h2>
             <p className="text-xs text-slate-500">
               {quotaFullForNew
-                ? `คุณตั้งขายครบ ${planLimits?.maxCampaigns} ชิ้นตามสิทธิ์ปัจจุบันแล้ว กดปุ่ม "แก้ไข / เปลี่ยนของชิ้นใหม่" ด้านบนเพื่อสลับของที่จะขายได้เลย`
-                : "ระบบจะสร้างคำค้นหาคนตั้งรับซื้อให้อัตโนมัติ ไม่ต้องตั้งค่าเอง"}
+                ? `คุณบันทึกรายการครบ ${planLimits?.maxCampaigns} ชิ้นตามสิทธิ์ปัจจุบันแล้ว กดปุ่ม "แก้ไข / สลับสินค้า" ด้านบนเพื่อเปลี่ยนของที่จะขายได้เลย`
+                : "ระบบสร้างคำค้นหาคนตั้งรับซื้อให้อัตโนมัติ หรือกดเปิดตั้งค่าตัวกรองค้นหาเพิ่มเติมด้านล่างได้"}
             </p>
           </div>
 
@@ -810,7 +957,7 @@ export default function QuickSellPage() {
         {/* Optional Quick Category Chips */}
         <div>
           <span className="block text-xs font-semibold text-slate-500">
-            หมวดสิ่งของ (เลือกแตะ 1 อัน):
+            หมวดหมู่สินค้า:
           </span>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {ITEM_TYPES.map((type) => (
@@ -854,7 +1001,7 @@ export default function QuickSellPage() {
             required
             rows={2}
             disabled={quotaFullForNew}
-            placeholder="เช่น สภาพสวย 98% อุปกรณ์ครบ นัดรับได้ใน กทม. ปล่อยต่อ 38,500 บาท ต่อรองได้นิดหน่อย"
+            placeholder="เช่น สภาพสวย 98% อุปกรณ์ครบ นัดรับได้ใน กทม. ราคา 38,500 บาท ต่อรองได้"
             value={itemConditionAndPrice}
             onChange={(e) => setItemConditionAndPrice(e.target.value)}
             className="font-body mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
@@ -865,7 +1012,7 @@ export default function QuickSellPage() {
         <div className="grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="block text-sm font-bold text-slate-800">
-              3. ช่องทางให้คนซื้อติดต่อกลับ (เว้นว่างได้)
+              3. ช่องทางติดต่อกลับ (เว้นว่างได้)
             </label>
             <input
               disabled={quotaFullForNew}
@@ -878,7 +1025,7 @@ export default function QuickSellPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              คำลงท้ายข้อความ
+              คำลงท้าย
             </label>
             <select
               disabled={quotaFullForNew}
@@ -910,14 +1057,110 @@ export default function QuickSellPage() {
           </div>
         </div>
 
+        {/* Collapsible Optional Search Filtering for Individual Sellers */}
+        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
+          <button
+            type="button"
+            onClick={() => setShowAdvancedFilters((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 text-left"
+          >
+            <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800">
+              <SlidersHorizontal className="h-4 w-4 text-teal-600" />
+              ตัวเลือกกรองการค้นหาเพิ่มเติม (คำค้นหาเสริม · คำที่ต้องการตัดออก · ลิงก์กลุ่มเปิด Facebook)
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700">
+              {showAdvancedFilters ? (
+                <>
+                  ซ่อนตัวกรอง <ChevronUp className="h-4 w-4" />
+                </>
+              ) : (
+                <>
+                  ตั้งค่าเพิ่ม <ChevronDown className="h-4 w-4" />
+                </>
+              )}
+            </span>
+          </button>
+
+          {showAdvancedFilters && (
+            <div className="mt-4 space-y-4 border-t border-slate-200/80 pt-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700">
+                    คำค้นหาเสริมที่ต้องการเน้น (คั่นด้วยลูกน้ำ — เว้นว่างได้)
+                  </label>
+                  <input
+                    disabled={quotaFullForNew}
+                    placeholder="เช่น ตั้งรับ sub, ตามหา civic สีขาว, เจ้าของขายเอง"
+                    value={extraKeywords}
+                    onChange={(e) => setExtraKeywords(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-teal-500 disabled:bg-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700">
+                    คำที่ต้องการตัดออก (Negative Keywords — คั่นด้วยลูกน้ำ)
+                  </label>
+                  <input
+                    disabled={quotaFullForNew}
+                    placeholder="เช่น รับตัวแทน, ผ่อนไปใช้ไป, รับจำนำ"
+                    value={negativeKeywordsText}
+                    onChange={(e) => setNegativeKeywordsText(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-teal-500 disabled:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอเป็นพิเศษ (*เฉพาะกลุ่มเปิดสาธารณะเท่านั้น)
+                  </label>
+                  {deepGroupsLocked ? (
+                    <Link
+                      href="/dashboard/billing"
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                    >
+                      <Lock className="h-3 w-3" />
+                      ปลดล็อกใน Pro Radar (฿590/ด.)
+                    </Link>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-teal-700">
+                      ใส่ได้สูงสุด {planLimits?.maxDeepGroups} กลุ่มเปิด
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  *รองรับเฉพาะกลุ่มเปิดสาธารณะ (Public Group) ที่สามารถดูโพสต์ได้โดยไม่ต้องขอเข้ากลุ่ม
+                </p>
+                <textarea
+                  rows={2}
+                  disabled={
+                    quotaFullForNew ||
+                    (deepGroupsLocked && targetGroupUrlsText.trim() === "")
+                  }
+                  placeholder={
+                    deepGroupsLocked
+                      ? "ฟีเจอร์ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิด) เปิดให้ตั้งแต่แพ็กเกจ Pro Radar (฿590/เดือน)"
+                      : "เช่น https://www.facebook.com/groups/rolexmarketthailand (บรรทัดละ 1 ลิงก์)"
+                  }
+                  value={targetGroupUrlsText}
+                  onChange={(e) => setTargetGroupUrlsText(e.target.value)}
+                  className="font-body mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
           <p className="text-xs text-slate-500">
-            เป็นร้านค้าที่มีหลายสินค้าหรืออยากเจาะลึกกลุ่ม FB?{" "}
+            ต้องการตั้งค่าขายในนามเพจแบรนด์ ร้านค้า หรือคลินิก?{" "}
             <Link
               href="/dashboard/campaigns/new"
               className="font-bold text-sky-600 hover:underline"
             >
-              ใช้หน้าแคมเปญร้านค้า →
+              ไปหน้าขายในนามเพจ / ร้านค้า →
             </Link>
           </p>
 
@@ -929,14 +1172,14 @@ export default function QuickSellPage() {
             {submittingAndScanning ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังบันทึกและส่องหาคนซื้อ...
+                กำลังบันทึกและค้นหาคนซื้อ...
               </>
             ) : (
               <>
                 <Search className="h-4 w-4" />
                 {editingId
-                  ? "บันทึกการแก้ไขและสแกนหาคนซื้อทันที"
-                  : "บันทึกและสแกนหาคนซื้อทันที"}
+                  ? "บันทึกการแก้ไขและค้นหาคนซื้อทันที"
+                  : "บันทึกและค้นหาคนซื้อทันที"}
               </>
             )}
           </button>

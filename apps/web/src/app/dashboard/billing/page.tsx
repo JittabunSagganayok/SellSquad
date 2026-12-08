@@ -38,10 +38,10 @@ export default function BillingPage() {
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
         <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-          เลือกแพ็กเกจ SellScout & เติมเครดิต
+          เลือกแพ็กเกจ SellScout & การชำระเงิน
         </h1>
         <p className="font-body mt-1 text-sm text-slate-500">
-          รองรับทั้งบุคคลทั่วไปอยากปล่อยของไว (ตั๋ว 30 วัน ฿199 สแกน QR PromptPay ไม่ตัดบัตรซ้ำ) และแพ็กเกจรายเดือนสำหรับร้านค้าที่มีเพจจริงจัง
+          เริ่มต้นจากแพ็กเกจกดค้นหาโพสต์คนซื้อเอง (Starter ฿199 / 30 วัน รีเซ็ตโควตาทุก 5 ชม.) หรืออัปเกรดเป็น Pro Radar (฿590/เดือน) เพื่อให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE ร่างตอบคอมเมนต์ และเฝ้ากลุ่มเปิด Facebook ให้อัตโนมัติ
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export default function BillingPage() {
         </Link>
       </div>
 
-      {/* 3 Core Plans: Personal 199฿ / Shop Pro 990฿ / Business 2,490฿ */}
+      {/* 3 Core Plans: Starter Search 199฿ / Pro Radar 590฿ / Page & Business 1,990฿ */}
       <div className="grid gap-5 lg:grid-cols-3">
         {Object.values(SELLSQUAD_PLANS).map((plan) => (
           <div

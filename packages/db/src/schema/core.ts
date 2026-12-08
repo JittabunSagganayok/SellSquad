@@ -141,6 +141,8 @@ export const workspaces = pgTable("workspaces", {
   freeScansUsed: integer("free_scans_used").notNull().default(0),
   freeCopilotUsed: integer("free_copilot_used").notNull().default(0),
   campaignSwitchesUsed: integer("campaign_switches_used").notNull().default(0),
+  windowSearchesUsed: integer("window_searches_used").notNull().default(0),
+  windowResetAt: timestamp("window_reset_at", { withTimezone: true }),
   passExpiresAt: timestamp("pass_expires_at", { withTimezone: true }),
   extensionApiTokenHash: varchar("extension_api_token_hash", { length: 64 }),
   createdAt: timestamp("created_at", { withTimezone: true })

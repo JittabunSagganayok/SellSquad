@@ -25,7 +25,7 @@ interface UnlockedLeadItem {
   intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   contentText: string;
   postUrl: string;
-  suggestedReply: string;
+  suggestedReply: string | null;
 }
 
 interface LockedLeadItem {
@@ -162,11 +162,20 @@ export function FreeLiveScanPlayground() {
         return;
       }
 
-      if (res.status === 402 || data.code === "QUOTA_EXHAUSTED") {
+      if (
+        res.status === 402 ||
+        res.status === 429 ||
+        data.code === "QUOTA_EXHAUSTED" ||
+        data.code === "SEARCH_WINDOW_LIMIT_REACHED"
+      ) {
         setScanning(false);
-        setScansRemaining(0);
+        if (data.code === "QUOTA_EXHAUSTED") {
+          setScansRemaining(0);
+        }
         setQuotaExhausted(true);
-        setErrorMsg(data.error ?? "คุณใช้สิทธิ์ทดลองสแกนฟรีครบ 3 ครั้งแล้ว");
+        setErrorMsg(
+          data.error ?? "คุณใช้สิทธิ์ทดลองค้นหาฟรีครบ 3 ครั้งแล้ว",
+        );
         return;
       }
 
@@ -388,7 +397,7 @@ export function FreeLiveScanPlayground() {
                 href="#pricing"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
               >
-                ปลดล็อกตั๋ว 30 วัน ฿199
+                ดูแพ็กเกจเริ่มต้น ฿199 / Pro Radar ฿590
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
             )}
@@ -518,36 +527,48 @@ export function FreeLiveScanPlayground() {
                       &ldquo;{lead.contentText}&rdquo;
                     </p>
 
-                    <div className="mt-3 rounded-xl border border-slate-200/80 bg-white p-3">
-                      <p className="text-[11px] font-bold text-sky-700">
-                        ข้อความที่ AI ร่างให้พร้อมส่ง:
-                      </p>
-                      <p className="font-body mt-1 text-xs leading-relaxed text-slate-700">
-                        {lead.suggestedReply}
-                      </p>
-                    </div>
+                    {lead.suggestedReply ? (
+                      <div className="mt-3 rounded-xl border border-slate-200/80 bg-white p-3">
+                        <p className="text-[11px] font-bold text-sky-700">
+                          ข้อความตอบคอมเมนต์ที่ AI ร่างให้:
+                        </p>
+                        <p className="font-body mt-1 text-xs leading-relaxed text-slate-700">
+                          {lead.suggestedReply}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] text-slate-500">
+                        <Lock className="h-3 w-3 shrink-0 text-amber-600" />
+                        <span>
+                          AI ร่างตอบคอมเมนต์ + แจ้งเตือน LINE เปิดให้ใน{" "}
+                          <strong className="text-sky-700">Pro Radar (฿590)</strong>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-3 flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyReply(lead.id, lead.suggestedReply)
-                      }
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
-                    >
-                      {copiedId === lead.id ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-600" />
-                          คัดลอกแล้ว
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          คัดลอกคำตอบ
-                        </>
-                      )}
-                    </button>
+                    {lead.suggestedReply && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyReply(lead.id, lead.suggestedReply ?? "")
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                      >
+                        {copiedId === lead.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-600" />
+                            คัดลอกแล้ว
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            คัดลอกคำตอบ
+                          </>
+                        )}
+                      </button>
+                    )}
                     <a
                       href={lead.postUrl}
                       target="_blank"
@@ -562,7 +583,7 @@ export function FreeLiveScanPlayground() {
               ))}
             </div>
 
-            {/* Locked / Blurred Remaining Posts + 199฿ / 990฿ Upgrade Hook */}
+            {/* Locked / Blurred Remaining Posts + Starter 199฿ / Pro Radar 590฿ Upgrade Hook */}
             {scanResult.lockedLeads.length > 0 && (
               <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 {/* Blurred Preview Rows */}
@@ -600,15 +621,17 @@ export function FreeLiveScanPlayground() {
                     </span>
                     <div>
                       <p className="text-sm font-bold text-slate-900">
-                        ปลดล็อกอีก {scanResult.lockedLeads.length} โพสต์ + ให้บอทเฝ้าโซเชียลเด้งเข้า LINE อัตโนมัติ 24 ชม.
+                        ปลดล็อกอีก {scanResult.lockedLeads.length} โพสต์ หรือเปิดระบบเฝ้าโพสต์ + แจ้งเตือนทาง LINE อัตโนมัติ
                       </p>
                       <p className="font-body mt-0.5 text-xs text-slate-500">
-                        ขายของส่วนตัวชิ้นเดียวใช้ตั๋ว{" "}
+                        กดค้นหาโพสต์คนซื้อเองเลือก{" "}
                         <strong className="text-slate-800">
-                          Personal Pass ฿199 / 30 วัน
+                          Starter Search ฿199 / 30 วัน
                         </strong>{" "}
-                        (สแกน QR PromptPay จบ ไม่ตัดบัตรซ้ำ) หรือร้านค้ามีเพจเลือก{" "}
-                        <strong className="text-sky-700">Shop Pro ฿990/ด.</strong>
+                        (รีเซ็ตโควตาทุก 5 ชม.) หรือให้เฝ้ารอโพสต์ + แจ้งเตือน LINE + AI ร่างตอบคอมเมนต์เลือก{" "}
+                        <strong className="text-sky-700">
+                          Pro Radar ฿590/เดือน
+                        </strong>
                       </p>
                     </div>
                   </div>
@@ -619,7 +642,7 @@ export function FreeLiveScanPlayground() {
                       className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:brightness-105"
                     >
                       <QrCode className="h-3.5 w-3.5" />
-                      ปลดล็อก ฿199 (QR PromptPay)
+                      เริ่มใช้งาน ฿199 / ฿590
                     </Link>
                     <a
                       href="#pricing"

@@ -158,14 +158,19 @@ async function main() {
           const data = (await res.json()) as {
             ok: boolean;
             scansRemaining: number;
-            unlockedLeads: Array<{ postUrl?: string; suggestedReply?: string }>;
+            canDraftReplies?: boolean;
+            unlockedLeads: Array<{
+              postUrl?: string;
+              suggestedReply?: string | null;
+            }>;
             lockedLeads: Array<Record<string, unknown>>;
           };
           assert.equal(data.ok, true);
           assert.equal(data.scansRemaining, expectedRemaining);
+          assert.equal(data.canDraftReplies, false);
           assert.equal(data.unlockedLeads.length, 2);
           assert.ok(data.unlockedLeads[0]?.postUrl);
-          assert.ok(data.unlockedLeads[0]?.suggestedReply);
+          assert.equal(data.unlockedLeads[0]?.suggestedReply, null);
           assert.ok(data.lockedLeads.length >= 3);
           for (const locked of data.lockedLeads) {
             assert.equal(
@@ -273,58 +278,84 @@ async function main() {
 
     await runCase(
       "TC-UI-03",
-      "สมัครสมาชิกด้วย LINE แล้วแสดงโพสต์ปลดล็อก 2 ใบ + การ์ดเบลอชวนอัปเกรด ฿199",
+      "สมาชิกทดลองค้นหาฟรีเห็นโพสต์ปลดล็อก 2 ใบ (ตัดการสร้างคำตอบ AI) + การ์ดเบลอชวนอัปเกรด ฿199 / ฿590",
       async () => {
+        const uiEmail = `ui_qa_${Date.now()}@sellscout.test`;
+        await page.evaluate(async (contact) => {
+          await fetch("/api/member/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              provider: "line",
+              name: "คุณภูมิ QA",
+              contact,
+            }),
+          });
+        }, uiEmail);
+
+        // Reload page so FreeLiveScanPlayground picks up the new HttpOnly member session cookie
+        await page.reload({ waitUntil: "networkidle" });
+        await page.getByText(/คุณภูมิ QA/).first().waitFor({ timeout: 5000 });
+
         await page
-          .getByPlaceholder(/ชื่อเล่น/)
-          .fill("คุณภูมิ QA");
-        await page
-          .getByPlaceholder(/LINE ID/)
-          .fill(`ui_qa_${Date.now()}`);
-        await page
-          .getByRole("button", { name: /เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที/ })
+          .locator("#try-scan")
+          .getByRole("button", { name: /ทดลองสแกนหาคนซื้อฟรี/ })
           .click();
 
         await page
-          .getByText(/ข้อความที่ AI ร่างให้พร้อมส่ง:/)
+          .getByText(/AI ร่างตอบคอมเมนต์ \+ แจ้งเตือน LINE เปิดให้ใน/)
           .first()
-          .waitFor({ timeout: 25000 });
+          .waitFor({ timeout: 30000 });
 
         const copyBtns = await page
           .getByRole("button", { name: "คัดลอกคำตอบ" })
           .count();
-        assert.equal(copyBtns, 2);
+        assert.equal(copyBtns, 0);
 
         await page
-          .getByRole("link", { name: /ปลดล็อก ฿199 \(QR PromptPay\)/ })
+          .getByRole("link", { name: /เริ่มใช้งาน ฿199 \/ ฿590/ })
           .waitFor({ timeout: 5000 });
       },
     );
 
     await runCase(
       "TC-UI-04",
-      "ตารางราคาแสดงครบทั้ง ฿0, ฿199 / 30 วัน, ฿990 / เดือน, ฿2,490 / เดือน ทั้งหน้าแรกและหน้า Billing",
+      "ตารางราคาแสดงครบทั้ง ฿0, ฿199 / 30 วัน, ฿590 / เดือน, ฿1,990 / เดือน ทั้งหน้าแรกและหน้า Billing",
       async () => {
         const bodyText = await page.locator("#pricing").innerText();
         assert.ok(bodyText.includes("฿0"));
         assert.ok(bodyText.includes("฿199"));
-        assert.ok(bodyText.includes("฿990"));
-        assert.ok(bodyText.includes("฿2,490"));
+        assert.ok(bodyText.includes("฿590"));
+        assert.ok(bodyText.includes("฿1,990"));
 
         await page.goto(`${BASE_URL}/dashboard/billing`, {
           waitUntil: "networkidle",
         });
         const billingText = await page.locator("main").innerText();
         assert.ok(billingText.includes("฿199"));
-        assert.ok(billingText.includes("฿990"));
-        assert.ok(billingText.includes("฿2,490"));
+        assert.ok(billingText.includes("฿590"));
+        assert.ok(billingText.includes("฿1,990"));
       },
     );
 
     await runCase(
       "TC-UI-05",
-      "เปิดหน้า Dashboard, สร้างแคมเปญ, ถาดลูกค้า และ Video Studio สำเร็จไร้ Runtime Error",
+      "เมนูแยก 'ขายในนามบุคคล' (พร้อมตัวกรองการค้นหาเพิ่มเติม) และ 'ขายในนามเพจ / ร้านค้า' ทำงานสมบูรณ์ไร้ Runtime Error",
       async () => {
+        await page.goto(`${BASE_URL}/dashboard/quick-sell`, {
+          waitUntil: "networkidle",
+        });
+        await page.locator("aside").getByText("ขายในนามบุคคล").waitFor();
+        await page.locator("aside").getByText("ขายในนามเพจ / ร้านค้า").waitFor();
+
+        // Expand optional search filter drawer on Individual Seller page
+        await page
+          .getByRole("button", { name: /ตัวเลือกกรองการค้นหาเพิ่มเติม/ })
+          .click();
+        await page
+          .getByText(/ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอเป็นพิเศษ \(\*เฉพาะกลุ่มเปิดสาธารณะเท่านั้น\)/)
+          .waitFor({ timeout: 4000 });
+
         for (const path of [
           "/dashboard",
           "/dashboard/campaigns/new",

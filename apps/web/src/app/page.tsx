@@ -154,7 +154,7 @@ export default function LandingPage() {
         </div>
 
         <p className="mt-4 text-sm font-medium text-teal-600">
-          ใช้ได้ทั้งบุคคลทั่วไปอยากปล่อยของมือสอง (฿199) และร้านค้าออนไลน์ที่มีเพจจริงจัง
+          รองรับทั้งการขายในนามบุคคล และขายในนามเพจ / ร้านค้า (เริ่มต้น ฿199 หรือเฝ้าโพสต์แจ้งเตือน LINE ฿590/ด.)
         </p>
 
         {/* Social proof bar */}
@@ -414,7 +414,7 @@ export default function LandingPage() {
               <span className="primary-text-gradient">คุ้มตั้งแต่ชิ้นแรกที่ขายออก</span>
             </h2>
             <p className="font-body mt-4 text-lg text-slate-500">
-              แยกชัดเจนระหว่างตั๋ว 30 วันไม่ผูกมัดสำหรับคนปล่อยของส่วนตัว และแพ็กเกจเต็มสูบสำหรับร้านค้าที่มีเพจจริงจัง
+              เริ่มจากโหมดกดค้นหาโพสต์คนซื้อเองเบาๆ หรืออัปเกรดให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE พร้อมร่างตอบคอมเมนต์และเฝ้ากลุ่มเปิด Facebook อัตโนมัติ
             </p>
           </div>
 
@@ -430,7 +430,7 @@ export default function LandingPage() {
                 </span>
               </div>
               <p className="font-body mt-1 text-xs text-slate-600">
-                กดสแกนหาคนซื้อสดบนหน้าเว็บได้ฟรี 3 ครั้ง (เปิดดูโพสต์จริงพร้อมข้อความร่าง AI 2 รายการแรก/ครั้ง ไม่ต้องผูกบัตร)
+                กดค้นหาโพสต์คนต้องการซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (เปิดดูโพสต์จริงและลิงก์ต้นทาง 2 รายการแรก/ครั้ง ไม่ต้องผูกบัตร)
               </p>
             </div>
             <a
@@ -454,7 +454,7 @@ export default function LandingPage() {
                 {plan.popular && (
                   <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
                     <Crown className="h-3.5 w-3.5" />
-                    ขายดีที่สุดสำหรับร้านค้า
+                    คุ้มที่สุด · ทั้งนามบุคคล &amp; เพจร้าน
                   </span>
                 )}
 

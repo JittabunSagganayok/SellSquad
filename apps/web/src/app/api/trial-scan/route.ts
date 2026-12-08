@@ -18,6 +18,11 @@ import {
   MIN_QUALIFIED_BUYER_SCORE,
 } from "@/lib/campaign-scanner";
 import {
+  CampaignFenceError,
+  computeCampaignPlanLimits,
+  consumeWorkspaceSearchQuota,
+} from "@/lib/campaign-service";
+import {
   consumeWorkspaceFreeScan,
   getCurrentMemberSession,
   MAX_FREE_SCANS,
@@ -224,36 +229,75 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isPaidPlan && scansRemaining <= 0) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "QUOTA_EXHAUSTED",
-        scansRemaining: 0,
-        scansMax: MAX_FREE_SCANS,
-        error:
-          "คุณใช้สิทธิ์ทดลองสแกนสดฟรีครบ 3 ครั้งแล้ว อัปเกรดเป็น Personal Pass 199฿ เพื่อปลดล็อกสแกนไม่จำกัดและเด้งแจ้งเตือนเข้า LINE 24 ชม.",
-      },
-      { status: 402 },
-    );
-  }
+  let canDraftReplies = false;
+  let quotaScansUsed = 0;
+  let quotaScansRemaining = 0;
+  let windowResetAt: string | null = null;
 
-  const quota = await consumeWorkspaceFreeScan({
-    memberId: member.memberId,
-    workspaceId: workspace?.id ?? member.workspaceId,
-    isPaidPlan,
-  });
-  if (!quota.allowed) {
-    return NextResponse.json(
-      {
-        ok: false,
-        code: "QUOTA_EXHAUSTED",
-        scansRemaining: 0,
-        scansMax: MAX_FREE_SCANS,
-        error: "คุณใช้สิทธิ์ทดลองสแกนสดฟรีครบ 3 ครั้งแล้ว",
-      },
-      { status: 402 },
-    );
+  if (workspace?.id) {
+    try {
+      const limits = computeCampaignPlanLimits(workspace);
+      canDraftReplies = limits.canDraftReplies;
+      const consumed = await consumeWorkspaceSearchQuota({
+        workspaceId: workspace.id,
+      });
+      canDraftReplies = consumed.canDraftReplies;
+      quotaScansRemaining = consumed.scansRemaining;
+      windowResetAt = consumed.windowResetAt;
+      quotaScansUsed =
+        limits.effectiveTier === "free_trial"
+          ? MAX_FREE_SCANS - consumed.scansRemaining
+          : (limits.searchLimitPerWindow ?? 0) -
+            (consumed.windowSearchesRemaining ?? 0);
+    } catch (err) {
+      if (err instanceof CampaignFenceError) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: err.code,
+            scansRemaining: 0,
+            scansMax: MAX_FREE_SCANS,
+            error: err.message,
+          },
+          { status: err.status },
+        );
+      }
+      throw err;
+    }
+  } else {
+    if (!isPaidPlan && scansRemaining <= 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "QUOTA_EXHAUSTED",
+          scansRemaining: 0,
+          scansMax: MAX_FREE_SCANS,
+          error:
+            "คุณใช้สิทธิ์ทดลองค้นหาฟรีครบ 3 ครั้งแล้ว กรุณาอัปเกรดเป็น Starter Search (฿199) หรือ Pro Radar (฿590) เพื่อใช้งานต่อ",
+        },
+        { status: 402 },
+      );
+    }
+
+    const quota = await consumeWorkspaceFreeScan({
+      memberId: member.memberId,
+      workspaceId: member.workspaceId,
+      isPaidPlan,
+    });
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "QUOTA_EXHAUSTED",
+          scansRemaining: 0,
+          scansMax: MAX_FREE_SCANS,
+          error: "คุณใช้สิทธิ์ทดลองค้นหาฟรีครบ 3 ครั้งแล้ว",
+        },
+        { status: 402 },
+      );
+    }
+    quotaScansUsed = quota.scansUsed;
+    quotaScansRemaining = quota.scansRemaining;
   }
 
   // Facebook-only buyer-intent discovery (sequential queries to avoid DuckDuckGo burst blocks)
@@ -310,23 +354,43 @@ export async function POST(request: Request) {
 
   const scoredUnlocked = await Promise.all(
     topUnlocked.map(async (item, idx) => {
-      const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
-        productName: cleanQuery,
-        category: isVehicleKeywordContext(cleanQuery)
-          ? "รถยนต์ / ยานพาหนะ"
-          : "สินค้าตรงสเปก",
-        uspHighlights: `${cleanQuery} สภาพดี พร้อมส่งรายละเอียดและรูปจริงให้ตัดสินใจ`,
-        icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือเปรียบเทียบรุ่นเพื่อซื้อ ${cleanQuery}`,
-        competitors: [],
-        keywords: [cleanQuery],
-        negativeKeywords: [],
-        politeParticle: "ครับ",
-      });
+      let calibratedScore = 78;
+      let suggestedReply: string | null = null;
 
-      const calibratedScore = Math.max(
-        MIN_QUALIFIED_BUYER_SCORE,
-        scored.intentScore,
-      );
+      if (canDraftReplies) {
+        const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
+          productName: cleanQuery,
+          category: isVehicleKeywordContext(cleanQuery)
+            ? "รถยนต์ / ยานพาหนะ"
+            : "สินค้าตรงสเปก",
+          uspHighlights: `${cleanQuery} สภาพดี พร้อมส่งรายละเอียดและรูปจริงให้ตัดสินใจ`,
+          icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือเปรียบเทียบรุ่นเพื่อซื้อ ${cleanQuery}`,
+          competitors: [],
+          keywords: [cleanQuery],
+          negativeKeywords: [],
+          politeParticle: "ครับ",
+        });
+        calibratedScore = Math.max(
+          MIN_QUALIFIED_BUYER_SCORE,
+          scored.intentScore,
+        );
+        suggestedReply =
+          scored.drafts.polite_admin ||
+          `สวัสดีครับ เห็นกำลังมองหา ${cleanQuery} อยู่พอดี ผมมีรายละเอียดและรูปจริงตรงสเปกที่หาอยู่ สามารถส่งให้ดูก่อนได้นะครับ`;
+      } else {
+        const check = passesStageOneFilter(item.contentText, {
+          productName: cleanQuery,
+          keywords: [],
+          negativeKeywords: [],
+        });
+        calibratedScore =
+          check.detectedIntentTier === "very_high"
+            ? 90
+            : check.detectedIntentTier === "high"
+              ? 78
+              : 62;
+      }
+
       const tierMeta = getBuyerIntentTier(calibratedScore);
 
       return {
@@ -338,9 +402,7 @@ export async function POST(request: Request) {
         intentLabelTh: tierMeta.labelTh,
         contentText: item.contentText.slice(0, 240),
         postUrl: item.postUrl,
-        suggestedReply:
-          scored.drafts.polite_admin ||
-          `สวัสดีครับ เห็นกำลังมองหา ${cleanQuery} อยู่พอดี ผมมีรายละเอียดและรูปจริงตรงสเปกที่หาอยู่ สามารถส่งให้ดูก่อนได้นะครับ`,
+        suggestedReply,
       };
     }),
   );
@@ -367,13 +429,15 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     query: cleanQuery,
+    canDraftReplies,
     liveEngineUsed:
       liveFiltered.length > 0 ? "openserp_live" : "hybrid_preview",
     totalFound: scoredUnlocked.length + lockedLeads.length,
     unlockedLeads: scoredUnlocked,
     lockedLeads,
-    scansUsed: quota.scansUsed,
-    scansRemaining: quota.scansRemaining,
+    scansUsed: quotaScansUsed,
+    scansRemaining: quotaScansRemaining,
     scansMax: MAX_FREE_SCANS,
+    windowResetAt,
   });
 }

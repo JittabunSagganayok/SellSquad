@@ -48,11 +48,17 @@ interface PlanLimitsInfo {
   passExpired: boolean;
   planLabelTh: string;
   canEnableAutoRadar: boolean;
+  canLineAlert?: boolean;
+  canDraftReplies?: boolean;
   maxCampaigns: number;
   campaignsUsed: number;
   campaignsRemaining: number;
   maxDeepGroups: number;
   pollIntervalMinutes: number;
+  searchLimitPerWindow?: number | null;
+  searchWindowHours?: number;
+  windowSearchesRemaining?: number | null;
+  windowResetAt?: string | null;
   maxProductSwitches: number | null;
   productSwitchesUsed: number;
   productSwitchesRemaining: number | null;
@@ -67,7 +73,7 @@ interface SavedLeadPreview {
   intentScore: number;
   intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
-  defaultReply: string;
+  defaultReply: string | null;
 }
 
 function getIntentBadgeMeta(
@@ -104,7 +110,11 @@ interface CampaignScanReport {
   campaignId: string;
   productName: string;
   polledAt: string;
-  aiEngine: "gemini-2.5-flash" | "thai_smart_fallback";
+  canDraftReplies?: boolean;
+  aiEngine:
+    | "gemini-2.5-flash"
+    | "thai_smart_fallback"
+    | "intent_only_no_reply";
   enginesUsed: string[];
   crawleeNote?: string;
   fetchedCount: number;
@@ -137,6 +147,7 @@ const DEFAULT_FORM = {
 const UPGRADE_ERROR_CODES = new Set([
   "UPGRADE_REQUIRED",
   "QUOTA_EXHAUSTED",
+  "SEARCH_WINDOW_LIMIT_REACHED",
   "DEEP_GROUPS_NOT_ALLOWED",
   "DEEP_GROUPS_LIMIT_EXCEEDED",
   "MAX_CAMPAIGNS_REACHED",
@@ -320,6 +331,7 @@ export default function CampaignManagementPage() {
       politeParticle: form.politeParticle,
       contactCtaText: form.contactCtaText.trim(),
       minAlertScore: Number(form.minAlertScore) || 75,
+      maxPostAgeDays: Number(form.maxPostAgeDays) || 30,
       ...(overrideRadarEnabled !== undefined
         ? { radarEnabled: overrideRadarEnabled }
         : editingId
@@ -416,7 +428,7 @@ export default function CampaignManagementPage() {
   async function handleDeleteCampaign(item: CampaignRecord) {
     const switchNotice =
       planLimits?.effectiveTier === "personal"
-        ? "\n(หมายเหตุ: การลบแคมเปญในแพ็กเกจ Personal Pass จะนับเป็นการใช้สิทธิ์สลับเปลี่ยนสินค้า 1 ครั้ง)"
+        ? "\n(หมายเหตุ: การลบแคมเปญในแพ็กเกจ Starter Search จะนับเป็นการใช้สิทธิ์สลับเปลี่ยนสินค้า 1 ครั้ง)"
         : "";
 
     const confirmed = window.confirm(
@@ -467,15 +479,15 @@ export default function CampaignManagementPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
-            <Radar className="h-4 w-4" />
-            ตั้งค่าเรดาร์และสมอง AI คัดกรองลูกค้า
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">
+            <Radar className="h-3.5 w-3.5" />
+            ขายในนามเพจ / ร้านค้า · แบรนด์ · คลินิก · ทีมแอดมิน
           </div>
-          <h1 className="mt-1 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-            จัดการแคมเปญสินค้า
+          <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
+            ตั้งค่าการขายในนามเพจ / ร้านค้า
           </h1>
           <p className="font-body mt-1 text-sm text-slate-500">
-            กำหนดรายละเอียดสินค้า จุดขาย และคำค้นหา เพื่อให้ SellScout คัดเฉพาะโพสต์คนอยากซื้อจริงและร่างข้อความแนะนำได้อย่างแม่นยำ
+            กำหนดข้อมูลสินค้า จุดขายของเพจ โทนแอดมิน และลิงก์กลุ่มเปิด Facebook เพื่อให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE และร่างคอมเมนต์ตอบลูกค้าได้อย่างเป็นมืออาชีพ
           </p>
         </div>
 
@@ -502,16 +514,24 @@ export default function CampaignManagementPage() {
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
                 โควตาแคมเปญ: {campaigns.length} / {planLimits.maxCampaigns}
               </span>
+              {planLimits.searchLimitPerWindow != null && (
+                <span className="rounded-lg bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">
+                  โควตากดค้นหารอบ {planLimits.searchWindowHours ?? 5} ชม.: เหลือ{" "}
+                  {planLimits.windowSearchesRemaining ??
+                    planLimits.searchLimitPerWindow}{" "}
+                  / {planLimits.searchLimitPerWindow} ครั้ง
+                </span>
+              )}
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
                 {planLimits.canEnableAutoRadar
-                  ? `บอทสแกนอัตโนมัติ: ทุก ${planLimits.pollIntervalMinutes} นาที`
-                  : "บอทเฝ้า 24 ชม.: ปิดอยู่ (เฉพาะแพ็กเกจชำระเงิน)"}
+                  ? `เฝ้ารอโพสต์ + LINE: ทุก ${planLimits.pollIntervalMinutes} นาที`
+                  : "เฝ้ารอโพสต์ + LINE: ปิดอยู่ (เฉพาะ Pro Radar ฿590+)"}
               </span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                เจาะลึกกลุ่ม FB:{" "}
+                เฝ้ากลุ่มเปิด FB:{" "}
                 {planLimits.maxDeepGroups > 0
                   ? `สูงสุด ${planLimits.maxDeepGroups} กลุ่ม`
-                  : "เฉพาะ Shop Pro ฿990+"}
+                  : "เฉพาะ Pro Radar ฿590+"}
               </span>
               {planLimits.maxProductSwitches !== null &&
                 planLimits.effectiveTier === "personal" && (
@@ -998,7 +1018,7 @@ export default function CampaignManagementPage() {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="block text-sm font-bold text-slate-800">
-              10. ลิงก์กลุ่ม Facebook ที่ต้องการเจาะลึกเป็นพิเศษ (ตัวเลือกเสริม)
+              10. ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิดสาธารณะเท่านั้น)
             </label>
             {deepGroupsLocked ? (
               <Link
@@ -1006,23 +1026,23 @@ export default function CampaignManagementPage() {
                 className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
               >
                 <Lock className="h-3 w-3" />
-                ปลดล็อกในแพ็กเกจ Shop Pro (฿990)
+                ปลดล็อกในแพ็กเกจ Pro Radar (฿590/เดือน)
               </Link>
             ) : (
               <span className="text-xs font-semibold text-sky-700">
-                ใส่ได้สูงสุด {planLimits?.maxDeepGroups} กลุ่ม
+                ใส่ได้สูงสุด {planLimits?.maxDeepGroups} กลุ่มเปิด
               </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            ค่าเริ่มต้นระบบจะค้นหาโพสต์วงกว้างทั่วโซเชียลให้อัตโนมัติโดยไม่ต้องล็อกอิน แต่หากระบุลิงก์กลุ่ม ระบบจะส่งบอทเจาะลึกเข้าไปดึงโพสต์สดในกลุ่มนั้นเพิ่มให้ด้วย
+            ค่าเริ่มต้นระบบจะค้นหาโพสต์สาธารณะทั่ว Facebook ให้อัตโนมัติ และหากระบุลิงก์กลุ่ม ระบบจะเฝ้ารอโพสต์ใหม่ในกลุ่มนั้นโดยตรง (*รองรับเฉพาะกลุ่มเปิดสาธารณะ Public Group เท่านั้น)
           </p>
           <textarea
             rows={2}
             disabled={deepGroupsLocked && form.targetGroupUrls.trim() === ""}
             placeholder={
               deepGroupsLocked
-                ? "ฟีเจอร์เจาะลึกลิงก์กลุ่ม Facebook เฉพาะสมาชิกแพ็กเกจ Shop Pro (฿990) และ Business (฿2,490)"
+                ? "ฟีเจอร์ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิด) เปิดให้ในแพ็กเกจ Pro Radar (฿590) และ Page & Business (฿1,990)"
                 : "เช่น https://www.facebook.com/groups/skincarethailand (บรรทัดละ 1 ลิงก์)"
             }
             value={form.targetGroupUrls}

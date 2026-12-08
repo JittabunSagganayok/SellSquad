@@ -106,14 +106,14 @@ export default async function DashboardOverviewPage() {
             className="inline-flex items-center gap-1.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
           >
             <Tag className="h-3.5 w-3.5" />
-            ลงขายเฉพาะชิ้น (บุคคลทั่วไป)
+            ขายในนามบุคคล
           </Link>
           <Link
             href="/dashboard/campaigns/new"
             className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105"
           >
             <Plus className="h-3.5 w-3.5" />
-            แคมเปญร้านค้า
+            ขายในนามเพจ / ร้านค้า
           </Link>
         </div>
       </div>
@@ -221,43 +221,43 @@ export default async function DashboardOverviewPage() {
         </section>
       )}
 
-      {/* Quick Action Cards: Individual Quick-Sell vs Shop Campaign vs Lead Inbox */}
+      {/* Quick Action Cards: Individual Seller vs Page/Shop Seller vs Lead Inbox */}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-b from-teal-50/40 to-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
             <Tag className="h-4 w-4" />
-            สำหรับผู้ขายรายบุคคล · สินค้ามือสอง
+            สำหรับผู้ขายอิสระ · นายหน้า · เจ้าของขายเอง
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ลงขายเฉพาะชิ้น (กรอกเพียง 3 ช่อง)
+            ขายในนามบุคคล
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            สำหรับจำหน่ายสินค้าส่วนตัว เช่น นาฬิกา รถยนต์ กระเป๋า หรืออสังหาริมทรัพย์ โดยไม่ต้องตั้งค่าแคมเปญการตลาดที่ซับซ้อน
+            กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที พร้อมตัวเลือกปรับคำกรองค้นหาและลิงก์กลุ่มเปิด Facebook เพิ่มเติมได้ตามต้องการ
           </p>
           <Link
             href="/dashboard/quick-sell"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 hover:text-teal-800"
           >
-            ไปยังหน้าลงขายเฉพาะชิ้น <ArrowRight className="h-4 w-4" />
+            ไปยังหน้าขายในนามบุคคล <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
             <Sparkles className="h-4 w-4" />
-            สำหรับร้านค้า · แบรนด์ &amp; คลินิก
+            สำหรับเพจแบรนด์ · ร้านค้า · คลินิก
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ตั้งค่าแคมเปญร้านค้าแบบละเอียด
+            ขายในนามเพจ / ร้านค้า
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            กำหนดกลุ่มเป้าหมาย จุดขาย คู่แข่ง คำต้องห้าม และลิงก์เจาะลึกกลุ่ม Facebook สำหรับดูแลหลายสินค้าพร้อมกัน
+            ตั้งค่าจุดขายของเพจ ลักษณะลูกค้า คู่แข่ง โทนแอดมิน และลิงก์เฝ้ารอโพสต์ในกลุ่มเปิด Facebook สำหรับดูแลหลายสินค้าอย่างเป็นระบบ
           </p>
           <Link
             href="/dashboard/campaigns/new"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 hover:text-sky-700"
           >
-            ไปหน้าแคมเปญร้านค้า <ArrowRight className="h-4 w-4" />
+            ไปยังหน้าขายในนามเพจ / ร้านค้า <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 

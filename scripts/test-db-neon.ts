@@ -6,6 +6,7 @@ import {
 } from "../apps/web/src/lib/campaign-scanner.ts";
 import {
   CampaignFenceError,
+  consumeWorkspaceSearchQuota,
   createCampaignForWorkspace,
   deleteCampaignForWorkspace,
   listCampaignsForWorkspace,
@@ -211,15 +212,31 @@ async function main() {
       "  ✅ [TC-DB-05] T2.1/T2.2 Feature Fence (free_trial): บล็อกเปิดบอท 24 ชม. (402) + บล็อกสแกนเมื่อครบโควตาฟรี 3 ครั้ง (402) สำเร็จ",
     );
 
-    // TC-DB-06: T2.1 personal (199฿) Feature Fence (1 campaign, poll 180m, no deep groups, max 3 product switches)
+    // TC-DB-06: Starter Search (`personal` 199฿) Feature Fence:
+    // - No auto-radar / LINE alert (402 UPGRADE_REQUIRED when radarEnabled=true)
+    // - No targetGroupUrls (403 DEEP_GROUPS_NOT_ALLOWED)
+    // - Cuts AI reply message creation (0 lead_reply_drafts rows saved)
+    // - Enforces 10 searches per 5-hour window with automatic reset after +5 hours!
     await db
       .update(workspaces)
       .set({
         planTier: "personal",
         passExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         campaignSwitchesUsed: 0,
+        windowSearchesUsed: 0,
+        windowResetAt: null,
       })
       .where(eq(workspaces.id, createdWorkspaceId));
+
+    await assertRejectsFence(
+      () =>
+        createCampaignForWorkspace(createdWorkspaceId, {
+          ...SAMPLE_CAMPAIGN,
+          radarEnabled: true,
+        }),
+      402,
+      "UPGRADE_REQUIRED",
+    );
 
     await assertRejectsFence(
       () =>
@@ -235,8 +252,9 @@ async function main() {
       createdWorkspaceId,
       SAMPLE_CAMPAIGN,
     );
-    assert.equal(personalCamp.campaign.radarEnabled, true);
-    assert.equal(personalCamp.campaign.pollIntervalMinutes, 180);
+    assert.equal(personalCamp.campaign.radarEnabled, false);
+    assert.equal(personalCamp.planLimits.canDraftReplies, false);
+    assert.equal(personalCamp.planLimits.searchLimitPerWindow, 10);
 
     await assertRejectsFence(
       () =>
@@ -247,6 +265,74 @@ async function main() {
       403,
       "MAX_CAMPAIGNS_REACHED",
     );
+
+    // Verify scanning on Starter Search (199฿) saves buyer post WITHOUT creating AI reply drafts (`defaultReply === null`, 0 draft rows)
+    const starterPostUrl = `https://www.facebook.com/groups/888111/permalink/${Date.now()}99`;
+    insertedRawPostHashes.add(computeExternalPostHash(starterPostUrl));
+
+    const starterScan = await scanCampaignNow({
+      workspaceId: createdWorkspaceId,
+      campaignId: personalCamp.campaign.id,
+      trigger: "manual",
+      injectedPosts: [
+        {
+          platform: "facebook",
+          postUrl: starterPostUrl,
+          groupOrSourceName: "Facebook กลุ่มสกินแคร์",
+          contentText:
+            "ตามหาเซรั่มลดรอยสิว สำหรับผิวแพ้ง่ายค่ะ งบไม่เกินพัน แนะนำหน่อยค่ะ",
+          engine: "injected",
+        },
+      ],
+    });
+    assert.equal(starterScan.canDraftReplies, false);
+    assert.equal(starterScan.newLeadsSavedCount, 1);
+    assert.equal(starterScan.newLeads[0]?.defaultReply, null);
+    assert.equal(starterScan.windowSearchesRemaining, 9);
+
+    const starterDraftRows = await db
+      .select()
+      .from(leadReplyDrafts)
+      .where(eq(leadReplyDrafts.leadId, starterScan.newLeads[0]!.id));
+    assert.equal(
+      starterDraftRows.length,
+      0,
+      "Expected 0 AI reply drafts saved on Starter Search tier",
+    );
+
+    // Exhaust remaining 9 searches in the 5-hour window (searches #2..#10)
+    const baseNow = new Date();
+    for (let i = 2; i <= 10; i++) {
+      const q = await consumeWorkspaceSearchQuota({
+        workspaceId: createdWorkspaceId,
+        now: baseNow,
+      });
+      assert.equal(q.windowSearchesRemaining, 10 - i);
+    }
+
+    // 11th search within the same 5-hour window MUST be blocked with 429 SEARCH_WINDOW_LIMIT_REACHED
+    await assertRejectsFence(
+      () =>
+        consumeWorkspaceSearchQuota({
+          workspaceId: createdWorkspaceId,
+          now: baseNow,
+        }),
+      429,
+      "SEARCH_WINDOW_LIMIT_REACHED",
+    );
+
+    // Advancing clock by +5 hours 1 minute MUST auto-reset quota back to 9 remaining!
+    const fiveHoursLater = new Date(baseNow.getTime() + (5 * 60 + 1) * 60_000);
+    const afterReset = await consumeWorkspaceSearchQuota({
+      workspaceId: createdWorkspaceId,
+      now: fiveHoursLater,
+    });
+    assert.equal(afterReset.windowSearchesRemaining, 9);
+
+    // Clean up starter test lead before Pro/Agency lead tests
+    await db
+      .delete(socialLeads)
+      .where(eq(socialLeads.campaignId, personalCamp.campaign.id));
 
     const kwUpdate = await updateCampaignForWorkspace(
       createdWorkspaceId,
@@ -284,10 +370,10 @@ async function main() {
       "PRODUCT_SWITCH_LIMIT_REACHED",
     );
     console.log(
-      "  ✅ [TC-DB-06] T2.1 Feature Fence (personal 199฿): จำกัด 1 แคมเปญ, บล็อกกลุ่ม FB และสลับสินค้าได้สูงสุด 3 ครั้งสำเร็จ",
+      "  ✅ [TC-DB-06] Starter Search (199฿): จำกัด 10 ค้นหา/รีเซ็ตทุก 5 ชม. + ตัดการสร้างคำตอบ AI (0 drafts) + บล็อกบอทเฝ้าโพสต์/กลุ่มเปิด สำเร็จ",
     );
 
-    // TC-DB-07: T2.1 pro (990฿) Feature Fence (max 3 campaigns, max 5 deep groups, poll 30m)
+    // TC-DB-07: Pro Radar (`pro` 590฿) Feature Fence (auto-watch 30m, AI replies enabled, max 3 campaigns, max 5 public FB groups)
     await db
       .update(workspaces)
       .set({ planTier: "pro", passExpiresAt: null })
@@ -301,6 +387,18 @@ async function main() {
       ...fiveGroups,
       "https://www.facebook.com/groups/progroup6",
     ];
+
+    // Rejects non-group Facebook page URLs
+    await assertRejectsFence(
+      () =>
+        createCampaignForWorkspace(createdWorkspaceId, {
+          ...SAMPLE_CAMPAIGN,
+          productName: "Pro ลิงก์ไม่ใช่กลุ่ม",
+          targetGroupUrls: ["https://www.facebook.com/not_a_group_page"],
+        }),
+      400,
+      "VALIDATION_ERROR",
+    );
 
     await assertRejectsFence(
       () =>
@@ -318,8 +416,10 @@ async function main() {
       productName: "Pro แคมเปญ 2",
       targetGroupUrls: fiveGroups,
     });
+    assert.equal(pro2.campaign.radarEnabled, true);
     assert.equal(pro2.campaign.pollIntervalMinutes, 30);
     assert.equal(pro2.campaign.targetGroupUrls.length, 5);
+    assert.equal(pro2.planLimits.canDraftReplies, true);
 
     await createCampaignForWorkspace(createdWorkspaceId, {
       ...SAMPLE_CAMPAIGN,
@@ -336,7 +436,7 @@ async function main() {
       "MAX_CAMPAIGNS_REACHED",
     );
     console.log(
-      "  ✅ [TC-DB-07] T2.1 Feature Fence (pro 990฿): รองรับสูงสุด 3 แคมเปญ + เจาะลึกกลุ่ม FB สูงสุด 5 กลุ่มสำเร็จ",
+      "  ✅ [TC-DB-07] Pro Radar (590฿): เปิดเฝ้ารอโพสต์ทุก 30 นาที + ปลดล็อกร่างตอบ AI + รองรับลิงก์กลุ่มเปิด FB สูงสุด 5 กลุ่มสำเร็จ",
     );
 
     // TC-DB-08: T2.1 agency (2,490฿) Feature Fence + Multi-Tenant Isolation

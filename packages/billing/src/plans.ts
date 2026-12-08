@@ -1,25 +1,34 @@
+export const SEARCH_WINDOW_HOURS = 5;
+export const STARTER_SEARCHES_PER_WINDOW = 10;
+
 export interface FreeTrialSpec {
   tier: "free_trial";
   nameTh: string;
   priceThb: 0;
   freeLiveScansTotal: number;
   unlockedResultsPerScan: number;
+  canDraftReplies: false;
+  canEnableAutoRadar: false;
+  canLineAlert: false;
   taglineTh: string;
   featuresTh: string[];
 }
 
 export const FREE_TRIAL_PLAN: FreeTrialSpec = {
   tier: "free_trial",
-  nameTh: "Free Member (ทดลองสแกนสดฟรี)",
+  nameTh: "Free Member (ทดลองค้นหาฟรี)",
   priceThb: 0,
   freeLiveScansTotal: 3,
   unlockedResultsPerScan: 2,
+  canDraftReplies: false,
+  canEnableAutoRadar: false,
+  canLineAlert: false,
   taglineTh:
-    "สมัครสมาชิกฟรีด้วย LINE กดสแกนหาคนอยากซื้อสินค้าคุณบนหน้าเว็บได้ทันที",
+    "สมัครสมาชิกฟรี ทดลองกดค้นหาโพสต์คนกำลังตามหาซื้อสินค้าของคุณบน Facebook ได้ทันที",
   featuresTh: [
-    "กดสแกนหาคนซื้อสดบนหน้าเว็บฟรี 3 ครั้ง",
-    "เปิดดูโพสต์จริง + ข้อความที่ AI ร่างให้ 2 รายการแรก/ครั้ง",
-    "ยังไม่มีบอทเฝ้าอัตโนมัติ 24 ชม. และยังไม่เด้งเข้า LINE",
+    "ทดลองกดค้นหาโพสต์คนต้องการซื้อสดบนหน้าเว็บฟรี 3 ครั้ง",
+    "เปิดดูโพสต์จริงและลิงก์ต้นทาง 2 รายการแรก/ครั้ง",
+    "ยังไม่มีระบบเฝ้ารอโพสต์ แจ้งเตือน LINE และ AI ร่างตอบคอมเมนต์",
   ],
 };
 
@@ -37,6 +46,11 @@ export interface SellSquadPlanSpec {
   maxCampaigns: number;
   maxDeepGroups: number;
   pollIntervalMinutes: number;
+  searchLimitPerWindow: number | null;
+  searchWindowHours: number;
+  canEnableAutoRadar: boolean;
+  canLineAlert: boolean;
+  canDraftReplies: boolean;
   autoInboxLimit: number | "unlimited" | null;
   teamSeats: number;
   popular?: boolean;
@@ -49,78 +63,93 @@ export const SELLSQUAD_PLANS: Record<
 > = {
   personal: {
     tier: "personal",
-    segmentBadgeTh: "สำหรับบุคคลทั่วไป · คนปล่อยของ",
-    nameTh: "Personal Pass (ปล่อยของไว)",
+    segmentBadgeTh: "เริ่มต้น · กดค้นหาโพสต์คนซื้อเอง",
+    nameTh: "Starter Search (ค้นหาคนซื้อ)",
     taglineTh:
-      "เหมาะสำหรับคนอยากขายแบรนด์เนมมือสอง นาฬิกา รถบ้าน กล้อง หรือคอนโด (ไม่ต้องมีเพจร้าน)",
+      "เหมาะสำหรับผู้ที่ต้องการกดค้นหาโพสต์คนตามหาซื้อสินค้าของคุณด้วยตัวเอง ปลดล็อกลิงก์โพสต์ครบทุกใบ",
     priceThb: 199,
     periodLabelTh: "/ 30 วัน",
     billingMode: "one_time_30d",
-    billingSubnoteTh: "สแกน QR PromptPay ครั้งเดียวจบ · ไม่ตัดบัตรซ้ำอัตโนมัติ",
-    ctaLabelTh: "ซื้อตั๋ว 30 วัน (QR PromptPay)",
+    billingSubnoteTh: "สแกน QR PromptPay ครั้งเดียว · ไม่ตัดบัตรซ้ำอัตโนมัติ",
+    ctaLabelTh: "เริ่มใช้งาน Starter (QR PromptPay)",
     includedMonthlyCredits: 0,
     maxCampaigns: 1,
     maxDeepGroups: 0,
     pollIntervalMinutes: 180,
+    searchLimitPerWindow: STARTER_SEARCHES_PER_WINDOW,
+    searchWindowHours: SEARCH_WINDOW_HOURS,
+    canEnableAutoRadar: false,
+    canLineAlert: false,
+    canDraftReplies: false,
     autoInboxLimit: null,
     teamSeats: 1,
     featuresTh: [
-      "ปลดล็อกดูโพสต์และลิงก์คนหาซื้อครบทุกรายการ",
-      "ตั้งเรดาร์เฝ้าของที่อยากขายได้ 1 ชิ้น (เปลี่ยนได้เมื่อขายออก)",
-      "บอทส่องโพสต์สาธารณะอัตโนมัติทุก 3 ชั่วโมง",
-      "เด้งแจ้งเตือนเข้า LINE ส่วนตัว (สูงสุด 60 โพสต์ตรงสเปก/30 วัน)",
-      "AI ร่างคำตอบสุภาพให้ กด Copy ไปวางคอมเมนต์เองได้ทันที",
+      "ปลดล็อกดูโพสต์คนต้องการซื้อและลิงก์ Facebook ครบทุกรายการ",
+      `กดค้นหาได้ ${STARTER_SEARCHES_PER_WINDOW} ครั้ง / รีเซ็ตโควตาใหม่อัตโนมัติทุก ${SEARCH_WINDOW_HOURS} ชั่วโมง`,
+      "บันทึกสินค้าและตัวกรองคำค้นหาไว้กดค้นซ้ำได้ 1 รายการ (สลับของได้ 3 ครั้ง)",
+      "คัดแยกระดับโอกาสซื้อ (สูงมาก / สูง / กลาง) และกรองช่วงเวลาโพสต์ได้",
+      "ไม่รวมระบบเฝ้ารอโพสต์ แจ้งเตือน LINE และ AI ร่างข้อความตอบคอมเมนต์",
     ],
   },
   pro: {
     tier: "pro",
-    segmentBadgeTh: "สำหรับร้านค้าออนไลน์ · มีเพจจริงจัง",
-    nameTh: "Shop Pro (ร้านค้า & คลินิก)",
+    segmentBadgeTh: "คุ้มสุด · ทั้งขายนามบุคคล & เพจร้านค้า",
+    nameTh: "Pro Radar (เฝ้าโพสต์ + LINE + ร่างตอบ)",
     taglineTh:
-      "ครบเครื่องทั้งนักสืบหาลูกค้าใหม่เจาะลึกกลุ่ม + แอดมิน AI เฝ้าเพจปิดการขาย 24 ชม.",
-    priceThb: 990,
+      "บอทเฝ้ารอโพสต์คนอยากซื้อให้อัตโนมัติ แจ้งเตือนทาง LINE ทันที พร้อม AI ร่างตอบคอมเมนต์และเฝ้ากลุ่มเปิด",
+    priceThb: 590,
     periodLabelTh: "/ เดือน",
     billingMode: "monthly_subscription",
-    billingSubnoteTh: "คุ้มกว่าจ้างแอดมิน · ยกเลิกได้ตลอดเวลา",
-    ctaLabelTh: "สมัครแพ็กเกจ Shop Pro",
+    billingSubnoteTh: "ค้นหาไม่จำกัด + เฝ้าโพสต์ 24 ชม. · ยกเลิกได้ตลอดเวลา",
+    ctaLabelTh: "สมัครแพ็กเกจ Pro Radar",
     includedMonthlyCredits: 10,
     maxCampaigns: 3,
     maxDeepGroups: 5,
     pollIntervalMinutes: 30,
-    autoInboxLimit: 1500,
+    searchLimitPerWindow: null,
+    searchWindowHours: SEARCH_WINDOW_HOURS,
+    canEnableAutoRadar: true,
+    canLineAlert: true,
+    canDraftReplies: true,
+    autoInboxLimit: null,
     teamSeats: 2,
     popular: true,
     featuresTh: [
-      "ดูแลสินค้า/บริการพร้อมกันได้ 3 แคมเปญ",
-      "สแกนด่วนทุก 30 นาที + ระบุลิงก์เจาะลึกกลุ่ม FB ได้ 5 กลุ่ม",
-      "แจ้งเตือนเข้า LINE OA ไม่จำกัด + คัดลอกคำตอบ 3 โทนไปวางได้ทันที",
-      "เชื่อมเพจ FB / IG / LINE OA ตอบเม้น + ส่ง Inbox Auto ปิดการขาย 24 ชม. (1,500 แชท/ด.)",
-      "แถมเครดิตสร้างคลิปรีวิว AI ฟรี 10 เครดิต/เดือน (เมื่อเปิดสตูดิโอ)",
+      "กดค้นหาโพสต์คนอยากซื้อได้ไม่จำกัด (ไม่ติดโควตา 5 ชั่วโมง)",
+      "ระบบเฝ้ารอโพสต์ใหม่อัตโนมัติทุก 30 นาที + แจ้งเตือนทาง LINE ทันที",
+      "ปลดล็อก AI ร่างข้อความตอบคอมเมนต์ 3 โทน กดคัดลอกไปตอบได้ทันที",
+      "ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอได้ 5 กลุ่ม (*เฉพาะกลุ่มเปิด)",
+      "ตั้งเฝ้าสินค้าพร้อมกันได้ 3 รายการ (ใช้ได้ทั้งขายในนามบุคคลและนามเพจ)",
     ],
   },
   agency: {
     tier: "agency",
-    segmentBadgeTh: "สำหรับร้านใหญ่ · เต็นท์รถ · เอเจนซี่",
-    nameTh: "Business / Agency",
+    segmentBadgeTh: "สำหรับเพจร้านค้าใหญ่ · คลินิก · ทีมแอดมิน",
+    nameTh: "Page & Business (เฝ้ากลุ่มใหญ่ + ตอบเพจ)",
     taglineTh:
-      "สแกนเรียลไทม์ ปิดการขายไม่จำกัดแชท รองรับหลายเพจและทีมแอดมินช่วยกันดูแล",
-    priceThb: 2490,
+      "เฝ้ารอโพสต์ความถี่สูงสุด รองรับ 20 กลุ่มเปิด พร้อมระบบตอบคอมเมนต์และส่ง Inbox เพจร้านอัตโนมัติ",
+    priceThb: 1990,
     periodLabelTh: "/ เดือน",
     billingMode: "monthly_subscription",
-    billingSubnoteTh: "รองรับหลายแบรนด์และทีมงานแอดมินสูงสุด 5 คน",
-    ctaLabelTh: "สมัครแพ็กเกจ Business",
+    billingSubnoteTh: "รองรับหลายเพจ/แบรนด์ และทีมงานแอดมินสูงสุด 5 คน",
+    ctaLabelTh: "สมัครแพ็กเกจ Page & Business",
     includedMonthlyCredits: 30,
     maxCampaigns: 10,
     maxDeepGroups: 20,
     pollIntervalMinutes: 15,
+    searchLimitPerWindow: null,
+    searchWindowHours: SEARCH_WINDOW_HOURS,
+    canEnableAutoRadar: true,
+    canLineAlert: true,
+    canDraftReplies: true,
     autoInboxLimit: "unlimited",
     teamSeats: 5,
     featuresTh: [
-      "ดูแลสินค้า/แบรนด์ได้สูงสุด 10 แคมเปญ (หลายเพจ)",
-      "สแกนเรียลไทม์ทุก 15 นาที + เจาะลึกกลุ่ม FB สูงสุด 20 กลุ่ม",
-      "เชื่อมเพจตอบเม้น + ส่ง Inbox Auto ปิดการขาย 24 ชม. ไม่จำกัดแชท",
-      "เพิ่มบัญชีทีมแอดมินช่วยกันดูถาดลูกค้าได้ 5 ที่นั่ง",
-      "แถมเครดิตสร้างคลิปรีวิว AI ฟรี 30 เครดิต/เดือน (เมื่อเปิดสตูดิโอ)",
+      "เฝ้ารอโพสต์ความถี่สูงสุดทุก 15 นาที · ดูแลพร้อมกันสูงสุด 10 รายการ",
+      "ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอได้ 20 กลุ่ม (*เฉพาะกลุ่มเปิด)",
+      "แจ้งเตือนทาง LINE ไม่จำกัด + AI ร่างข้อความตอบคอมเมนต์ครบ 3 โทน",
+      "เชื่อมเพจ FB / IG / LINE OA ตอบคอมเมนต์และทัก Inbox ปิดการขายอัตโนมัติ 24 ชม.",
+      "เพิ่มบัญชีทีมแอดมินช่วยดูแลได้ 5 ที่นั่ง + เครดิตสตูดิโอคลิป AI 30 เครดิต/ด.",
     ],
   },
 };

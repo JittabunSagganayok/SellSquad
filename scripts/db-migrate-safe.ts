@@ -23,8 +23,20 @@ async function main() {
       `ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "max_post_age_days" integer NOT NULL DEFAULT 30;`,
     ),
   );
+  await db.execute(
+    sql.raw(
+      `ALTER TABLE "workspaces" ADD COLUMN IF NOT EXISTS "window_searches_used" integer NOT NULL DEFAULT 0;`,
+    ),
+  );
+  await db.execute(
+    sql.raw(
+      `ALTER TABLE "workspaces" ADD COLUMN IF NOT EXISTS "window_reset_at" timestamptz;`,
+    ),
+  );
 
-  console.log("✅ Neon PostgreSQL schema synced (campaign_switches_used, product_name_snapshot & max_post_age_days ready).");
+  console.log(
+    "✅ Neon PostgreSQL schema synced (campaign_switches_used, product_name_snapshot, max_post_age_days & 5h search window ready).",
+  );
   process.exit(0);
 }
 

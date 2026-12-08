@@ -218,6 +218,9 @@ export async function handleStripeWebhookPayload(
         .set({
           planTier: "personal",
           passExpiresAt: expiresAt,
+          campaignSwitchesUsed: 0,
+          windowSearchesUsed: 0,
+          windowResetAt: null,
           updatedAt: new Date(),
         })
         .where(eq(workspaces.id, workspaceId));
