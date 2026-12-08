@@ -13,8 +13,13 @@ async function main() {
       `ALTER TABLE "workspaces" ADD COLUMN IF NOT EXISTS "campaign_switches_used" integer NOT NULL DEFAULT 0;`,
     ),
   );
+  await db.execute(
+    sql.raw(
+      `ALTER TABLE "social_leads" ADD COLUMN IF NOT EXISTS "product_name_snapshot" varchar(160);`,
+    ),
+  );
 
-  console.log("✅ Neon PostgreSQL schema synced (workspaces.campaign_switches_used ready).");
+  console.log("✅ Neon PostgreSQL schema synced (campaign_switches_used & product_name_snapshot ready).");
   process.exit(0);
 }
 

@@ -99,6 +99,7 @@ export const socialLeads = pgTable(
       .references(() => socialPostsRaw.externalPostHash, {
         onDelete: "cascade",
       }),
+    productNameSnapshot: varchar("product_name_snapshot", { length: 160 }),
     intentScore: smallint("intent_score").notNull(),
     intentSummary: text("intent_summary").notNull(),
     buyerStage: buyerStageEnum("buyer_stage")

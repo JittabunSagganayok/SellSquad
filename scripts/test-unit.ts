@@ -272,6 +272,51 @@ async function main() {
     },
   );
 
+  await runCase(
+    "TC-AI-10",
+    "บล็อกโพสต์ของหาย/ถูกขโมย (Rolex ถูกขโมย), นาฬิกาก็อปเกรด และโพสต์ประกาศขายรถ ('ปรับราคา ขาย... เจ้าของขายเองครับ')",
+    () => {
+      assert.equal(
+        passesStageOneFilter(
+          "Rolex Market TH | ขอความช่วยเหลือหน่อยครับ ตอนนี้กำลังตามหานาฬิกา 2 เรือนที่ถูกขโมย!! เป็นนาฬิกา Rolex ทั้ง 2 เรือน",
+          {
+            productName: "rolex มือสอง",
+            keywords: ["rolex"],
+            negativeKeywords: [],
+          },
+        ).passed,
+        false,
+        "Expected stolen Rolex alert post to be blocked",
+      );
+
+      assert.equal(
+        passesStageOneFilter(
+          "นาฬิกาก็็อปเกรดมิลเลอร์มือสองโดยตรง | ตามหา Rolex Daytona เครื่อง 7750",
+          {
+            productName: "rolex มือสอง",
+            keywords: ["rolex"],
+            negativeKeywords: [],
+          },
+        ).passed,
+        false,
+        "Expected replica/copy watch post to be blocked",
+      );
+
+      assert.equal(
+        passesStageOneFilter(
+          "ตามหา civic rs ค่ะ ออกรถครั้งแรก — ด่วน ปรับราคา ขาย honda civic fe ตัว rs ehev ปี 24 สีขาว ไมล์ 31,XXX เจ้าของขายเองครับ ไม่มีชน ไม่มีอุบัติเหตุ",
+          {
+            productName: "honda civic 2020",
+            keywords: ["honda", "civic"],
+            negativeKeywords: [],
+          },
+        ).passed,
+        false,
+        "Expected seller price-cut listing with snippet to be blocked",
+      );
+    },
+  );
+
   // -------------------------------------------------------------------------
   // Module 2: Auth, Thai Phone Normalization & HMAC Cookie Guard (TC-AUTH)
   // -------------------------------------------------------------------------

@@ -183,7 +183,7 @@ export async function listLeadsForWorkspace(params: {
     return {
       id: row.lead.id,
       campaignId: row.lead.campaignId,
-      campaignName: row.campaignName,
+      campaignName: row.lead.productNameSnapshot ?? row.campaignName,
       campaignDefaultTone: row.campaignDefaultTone,
       platform: row.rawPost.platform,
       postUrl: row.rawPost.postUrl,
@@ -399,7 +399,7 @@ export async function getDashboardOverviewStats(
     isPaidPlan: paid,
     recentTopLeads: leadRows.slice(0, 4).map((r) => ({
       id: r.lead.id,
-      campaignName: r.campaignName,
+      campaignName: r.lead.productNameSnapshot ?? r.campaignName,
       platform: r.rawPost.platform,
       postUrl: r.rawPost.postUrl,
       contentText: r.rawPost.contentText,

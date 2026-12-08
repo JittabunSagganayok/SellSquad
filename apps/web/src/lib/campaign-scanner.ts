@@ -622,6 +622,7 @@ export async function scanCampaignNow(params: {
         workspaceId: campaign.workspaceId,
         campaignId: campaign.id,
         externalPostHash: item.externalPostHash,
+        productNameSnapshot: campaign.productName,
         intentScore: scored.intentScore,
         intentSummary: scored.intentSummary,
         buyerStage: scored.buyerStage,
