@@ -64,8 +64,39 @@ interface SavedLeadPreview {
   groupOrSourceName: string | null;
   contentText: string;
   intentScore: number;
+  intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   defaultReply: string;
+}
+
+function getIntentBadgeMeta(
+  score: number,
+  provided?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ",
+): { label: string; className: string } {
+  const label =
+    provided ?? (score >= 85 ? "สูงมาก" : score >= 70 ? "สูง" : "กลาง");
+  if (label === "สูงมาก") {
+    return {
+      label: "สูงมาก",
+      className: "border border-emerald-200 bg-emerald-50 text-emerald-700",
+    };
+  }
+  if (label === "สูง") {
+    return {
+      label: "สูง",
+      className: "border border-sky-200 bg-sky-50 text-sky-700",
+    };
+  }
+  return {
+    label: "กลาง",
+    className: "border border-amber-200 bg-amber-50 text-amber-800",
+  };
+}
+
+function formatAlertTierLabel(minScore: number): string {
+  if (minScore >= 85) return "สูงมาก";
+  if (minScore >= 70) return "สูงขึ้นไป";
+  return "กลางขึ้นไป";
 }
 
 interface CampaignScanReport {
@@ -98,7 +129,7 @@ const DEFAULT_FORM = {
     | "polite_admin",
   politeParticle: "ค่ะ",
   contactCtaText: "",
-  minAlertScore: 75,
+  minAlertScore: 70,
 };
 
 const UPGRADE_ERROR_CODES = new Set([
@@ -579,8 +610,21 @@ export default function CampaignManagementPage() {
                       {lead.platform.toUpperCase()} ·{" "}
                       {lead.groupOrSourceName ?? "โพสต์สาธารณะ"}
                     </span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
-                      โอกาสซื้อ {lead.intentScore}%
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        getIntentBadgeMeta(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).className
+                      }`}
+                    >
+                      โอกาสซื้อ:{" "}
+                      {
+                        getIntentBadgeMeta(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).label
+                      }
                     </span>
                   </div>
                   <p className="font-body mt-1.5 line-clamp-2 text-xs text-slate-800">
@@ -681,7 +725,8 @@ export default function CampaignManagementPage() {
                           </span>
                         )}
                         <span className="text-[11px] text-slate-400">
-                          · แจ้งเตือน ≥ {item.minAlertScore}% · สแกนล่าสุด:{" "}
+                          · แจ้งเตือนระดับ{" "}
+                          {formatAlertTierLabel(item.minAlertScore)} · สแกนล่าสุด:{" "}
                           {formatThaiTimestamp(item.lastPolledAt)}
                         </span>
                       </div>
@@ -979,28 +1024,35 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              12. เกณฑ์คะแนนแจ้งเตือน LINE (%)
+              12. ระดับโอกาสซื้อที่แจ้งเตือนเข้า LINE
             </label>
-            <input
-              type="number"
-              min={10}
-              max={100}
-              value={form.minAlertScore}
+            <select
+              value={
+                form.minAlertScore >= 85
+                  ? 85
+                  : form.minAlertScore >= 70
+                    ? 70
+                    : 55
+              }
               onChange={(e) =>
                 setForm({
                   ...form,
-                  minAlertScore: Number(e.target.value) || 75,
+                  minAlertScore: Number(e.target.value) || 70,
                 })
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-            />
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            >
+              <option value={85}>เฉพาะระดับ &ldquo;สูงมาก&rdquo; (ตั้งรับ / พร้อมจบ)</option>
+              <option value={70}>ระดับ &ldquo;สูง&rdquo; ขึ้นไป (แนะนำ)</option>
+              <option value={55}>ตั้งแต่ระดับ &ldquo;กลาง&rdquo; ขึ้นไป</option>
+            </select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
           <p className="text-xs text-slate-500">
-            แจ้งเตือนเข้า LINE ทันทีเมื่อคะแนนโอกาสซื้อ (Intent Score) ≥{" "}
-            <strong>{form.minAlertScore}%</strong>
+            แจ้งเตือนเข้า LINE ทันทีเมื่อพบโพสต์ที่มีโอกาสซื้อระดับ{" "}
+            <strong>{formatAlertTierLabel(form.minAlertScore)}</strong>
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5">

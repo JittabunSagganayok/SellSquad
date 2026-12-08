@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  getBuyerIntentTier,
   passesStageOneFilter,
   scoreSocialPostAndDraftReplies,
 } from "../packages/ai/src/index.ts";
+import { isFacebookPostPermalink } from "../apps/web/src/lib/campaign-scanner.ts";
 import { normalizeThaiPhoneToE164 } from "../packages/auth/src/index.ts";
 import {
   CREDIT_TOPUP_PACKS,
@@ -136,6 +138,137 @@ async function main() {
       assert.ok(scored.drafts.user_review.length > 15);
       assert.ok(scored.drafts.expert_guru.length > 15);
       assert.ok(scored.drafts.polite_admin.length > 15);
+    },
+  );
+
+  await runCase(
+    "TC-AI-07",
+    "ค้นหา 'Honda' บล็อกโพสต์อะไหล่ (ล้อ/เกียร์/OBD2), อู่ซ่อม, เซลล์ขายรถ และโพสต์คุยทั่วไป แต่ปล่อยผ่านคนหาซื้อรถจริง",
+    () => {
+      const hondaCtx = {
+        productName: "Honda",
+        category: "รถยนต์",
+        keywords: ["honda", "hrv", "freed", "city"],
+        negativeKeywords: [],
+      };
+
+      // Non-car-buying posts that MUST be blocked
+      assert.equal(
+        passesStageOneFilter(
+          "ขออนุญาติตั้งรับ ตามหาล้อ HRV Rs ปี2026-2027ค่ะ",
+          hondaCtx,
+        ).passed,
+        false,
+        "Expected wheel wanted post to be blocked for car campaign",
+      );
+      assert.equal(
+        passesStageOneFilter(
+          "ตั้งรับ honda b series พร้อม เกียร์mt กล่อง สายไฟ ขอแบบพร้อมวางครับ",
+          hondaCtx,
+        ).passed,
+        false,
+        "Expected engine/gearbox swap post to be blocked",
+      );
+      assert.equal(
+        passesStageOneFilter(
+          "OBD2 ซื้อรุ่นไหนดีครับ ใช้กับ Honda HRV Rs 2025",
+          hondaCtx,
+        ).passed,
+        false,
+        "Expected OBD2 accessory post to be blocked",
+      );
+      assert.equal(
+        passesStageOneFilter(
+          "อยากถอยรถใหม่ Honda City ออกรถเพียง 3,491 บาท ฟรีดาวน์ ผ่อนเริ่มต้น 6,733 บ.",
+          hondaCtx,
+        ).passed,
+        false,
+        "Expected salesperson installment ad to be blocked",
+      );
+      assert.equal(
+        passesStageOneFilter(
+          "วันหยุดพาเจ้า Honda City ไปขับเล่นเขาใหญ่อากาศดีมากครับ",
+          hondaCtx,
+        ).passed,
+        false,
+        "Expected casual club chatter without buyer intent to be blocked",
+      );
+
+      // Genuine car-buying posts that MUST pass
+      const directBuyer = passesStageOneFilter(
+        "ตามหา Honda Freed เจ้าของขายเอง ไม่เกิน 2.5 พร้อมจบสดค่ะ ทิ้งช่องทางการติดต่อไว้ให้หน่อยค่ะ",
+        hondaCtx,
+      );
+      const modelComparer = passesStageOneFilter(
+        "Honda City e:HEV 2026 รุ่น Rs กับ Sv ทุกคนจะเลือกรุ่นไหน เพราะอะไรครับ",
+        hondaCtx,
+      );
+      assert.equal(directBuyer.passed, true);
+      assert.equal(directBuyer.detectedIntentTier, "very_high");
+      assert.equal(modelComparer.passed, true);
+      assert.equal(modelComparer.detectedIntentTier, "high");
+    },
+  );
+
+  await runCase(
+    "TC-AI-08",
+    "เกณฑ์ระดับโอกาสซื้อแม่นยำ 3 ระดับ: สูงมาก (ตั้งรับ/พร้อมจบ) · สูง (มีงบ/เทียบรุ่น) · กลาง (ขอคำแนะนำเบื้องต้น)",
+    async () => {
+      const carCampaign = {
+        productName: "Honda Freed",
+        category: "รถยนต์มือสอง",
+        uspHighlights: "รถบ้านมือเดียว สภาพสวย ไม่เคยชน",
+        icpPersona: "คนหาซื้อรถครอบครัวมือสอง",
+        competitors: [],
+        keywords: ["honda"],
+        negativeKeywords: [],
+        politeParticle: "ครับ",
+      };
+
+      const veryHigh = await scoreSocialPostAndDraftReplies(
+        "ตามหา Honda Freed เจ้าของขายเอง ไม่เกิน 2.5 พร้อมจบสดค่ะ",
+        carCampaign,
+      );
+      const high = await scoreSocialPostAndDraftReplies(
+        "กำลังจะซื้อรถครอบครัว มีงบไม่เกิน 4 แสน เลือกรุ่นไหนคุ้มกว่ากันครับ",
+        carCampaign,
+      );
+      const medium = await scoreSocialPostAndDraftReplies(
+        "ขอคำแนะนำรถครอบครัวประหยัดน้ำมันหน่อยครับ น่าใช้ไหม",
+        carCampaign,
+      );
+
+      assert.equal(getBuyerIntentTier(veryHigh.intentScore).labelTh, "สูงมาก");
+      assert.equal(getBuyerIntentTier(high.intentScore).labelTh, "สูง");
+      assert.equal(getBuyerIntentTier(medium.intentScore).labelTh, "กลาง");
+    },
+  );
+
+  await runCase(
+    "TC-AI-09",
+    "บล็อกลิงก์ Pantip, หน้าเพจเต็นท์รถ และหน้าโฮมกลุ่ม รับเฉพาะลิงก์โพสต์จริงบน Facebook เท่านั้น",
+    () => {
+      assert.equal(isFacebookPostPermalink("https://pantip.com/topic/40887709"), false);
+      assert.equal(
+        isFacebookPostPermalink("https://www.facebook.com/HondaCertifiedUsedCarByBom"),
+        false,
+      );
+      assert.equal(
+        isFacebookPostPermalink("https://www.facebook.com/groups/181767055247269"),
+        false,
+      );
+      assert.equal(
+        isFacebookPostPermalink(
+          "https://www.facebook.com/groups/1008190656664982/permalink/2435969947220372",
+        ),
+        true,
+      );
+      assert.equal(
+        isFacebookPostPermalink(
+          "https://www.facebook.com/groups/1137871536633307/posts/2632355527184893",
+        ),
+        true,
+      );
     },
   );
 

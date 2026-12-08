@@ -50,8 +50,33 @@ interface SavedLeadPreview {
   groupOrSourceName: string | null;
   contentText: string;
   intentScore: number;
+  intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   defaultReply: string;
+}
+
+function getQuickSellIntentBadge(
+  score: number,
+  provided?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ",
+): { label: string; className: string } {
+  const label =
+    provided ?? (score >= 85 ? "สูงมาก" : score >= 70 ? "สูง" : "กลาง");
+  if (label === "สูงมาก") {
+    return {
+      label: "สูงมาก",
+      className: "border border-emerald-200 bg-emerald-50 text-emerald-700",
+    };
+  }
+  if (label === "สูง") {
+    return {
+      label: "สูง",
+      className: "border border-sky-200 bg-sky-50 text-sky-700",
+    };
+  }
+  return {
+    label: "กลาง",
+    className: "border border-amber-200 bg-amber-50 text-amber-800",
+  };
 }
 
 interface CampaignScanReport {
@@ -647,8 +672,21 @@ export default function QuickSellPage() {
                       {lead.platform.toUpperCase()} ·{" "}
                       {lead.groupOrSourceName ?? "โพสต์สาธารณะ"}
                     </span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
-                      โอกาสซื้อ {lead.intentScore}%
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        getQuickSellIntentBadge(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).className
+                      }`}
+                    >
+                      โอกาสซื้อ:{" "}
+                      {
+                        getQuickSellIntentBadge(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).label
+                      }
                     </span>
                   </div>
 

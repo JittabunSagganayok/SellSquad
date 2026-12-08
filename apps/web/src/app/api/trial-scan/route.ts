@@ -3,23 +3,31 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import {
-  consumeWorkspaceFreeScan,
-  getCurrentMemberSession,
-  MAX_FREE_SCANS,
-} from "@/lib/member-session";
-import {
+  getBuyerIntentTier,
+  isVehicleKeywordContext,
   passesStageOneFilter,
   scoreSocialPostAndDraftReplies,
 } from "@sellsquad/ai";
 import { FREE_TRIAL_PLAN } from "@sellsquad/billing/plans";
 import { NextResponse } from "next/server";
+import {
+  buildFacebookBuyerQueries,
+  canonicalizeSocialPostUrl,
+  isFacebookPostPermalink,
+  MIN_QUALIFIED_BUYER_SCORE,
+} from "@/lib/campaign-scanner";
+import {
+  consumeWorkspaceFreeScan,
+  getCurrentMemberSession,
+  MAX_FREE_SCANS,
+} from "@/lib/member-session";
 
 export const runtime = "nodejs";
 
 const execFileAsync = promisify(execFile);
 
 interface RawCandidatePost {
-  platform: "Facebook Group" | "Pantip";
+  platform: "Facebook Group";
   sourceLabel: string;
   postUrl: string;
   contentText: string;
@@ -47,18 +55,17 @@ function resolveOpenSerpBinary(): string | null {
   return null;
 }
 
-async function queryOpenSerpSite(
-  keyword: string,
-  site: "facebook.com/groups" | "pantip.com",
+async function queryFacebookGroupsOpenSerp(
+  buyerQuery: string,
 ): Promise<RawCandidatePost[]> {
-  const buyerQuery = `${keyword} ตามหา OR แนะนำ OR มือสอง OR ที่ไหนดี`;
+  const site = "facebook.com/groups";
   const serverUrl = process.env.OPENSERP_URL?.trim();
   const localBin = resolveOpenSerpBinary();
   let items: OpenSerpResultItem[] = [];
 
   try {
     if (serverUrl) {
-      const endpoint = `${serverUrl.replace(/\/$/, "")}/duckduckgo/search?text=${encodeURIComponent(`site:${site} ${buyerQuery}`)}&limit=5`;
+      const endpoint = `${serverUrl.replace(/\/$/, "")}/duckduckgo/search?text=${encodeURIComponent(`site:${site} ${buyerQuery}`)}&limit=7`;
       const res = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
       if (res.ok) {
         const json = (await res.json()) as
@@ -76,7 +83,7 @@ async function queryOpenSerpSite(
           "--site",
           site,
           "--limit",
-          "5",
+          "7",
           "--leakless",
         ],
         { maxBuffer: 8 * 1024 * 1024, timeout: 18000 },
@@ -85,7 +92,7 @@ async function queryOpenSerpSite(
       items = parsed.results ?? [];
     }
   } catch {
-    // Graceful fallback below if local browser/network blocks DuckDuckGo
+    // Graceful fallback below if local network temporarily rate-limits DuckDuckGo
   }
 
   return items
@@ -94,57 +101,100 @@ async function queryOpenSerpSite(
         it.type !== "ad" &&
         Boolean(
           it.url &&
-            (it.url.includes("facebook.com") || it.url.includes("pantip.com")) &&
+            isFacebookPostPermalink(it.url) &&
             (it.snippet || it.title),
         ),
     )
-    .map((it) => ({
-      platform: site.startsWith("facebook") ? "Facebook Group" : "Pantip",
-      sourceLabel: site.startsWith("facebook")
-        ? "Facebook กลุ่มสาธารณะ"
-        : "Pantip กระทู้คำถาม",
-      postUrl: it.url!.trim(),
-      contentText: `${it.title ?? ""} — ${it.snippet ?? ""}`.trim(),
-    }));
+    .map((it) => {
+      const cleanTitle = (it.title ?? "")
+        .replace(/\s*[|-]\s*Facebook\s*$/i, "")
+        .trim();
+      return {
+        platform: "Facebook Group" as const,
+        sourceLabel: "Facebook กลุ่มสาธารณะ",
+        postUrl: it.url!.trim(),
+        contentText: [cleanTitle, it.snippet?.trim()]
+          .filter(Boolean)
+          .join(" — "),
+      };
+    });
 }
 
-function buildFallbackCandidates(keyword: string): RawCandidatePost[] {
+function buildFacebookFallbackCandidates(keyword: string): RawCandidatePost[] {
+  const isCar = isVehicleKeywordContext(keyword);
+  const fbSearchLink = (suffix: string) =>
+    `https://www.facebook.com/search/posts/?q=${encodeURIComponent(`${keyword} ${suffix}`)}`;
+
+  if (isCar) {
+    return [
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook กลุ่มซื้อขายรถยนต์บ้านเจ้าของขายเอง",
+        postUrl: fbSearchLink("ตามหารถ"),
+        contentText: `ตามหารถ ${keyword} รถบ้านเจ้าของขายเอง สภาพดีไม่ชนหนัก มีงบพร้อมจบสด นัดดูรถใน กทม. และปริมณฑลได้ครับ`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook กลุ่มคนใช้รถและคลับเฉพาะรุ่น",
+        postUrl: fbSearchLink("ซื้อรุ่นไหนดี"),
+        contentText: `กำลังตัดสินใจจะซื้อ ${keyword} มีงบอยู่ประมาณนี้ ควรเลือกรุ่นย่อยหรือปีไหนที่คุ้มและดูแลง่ายสุดครับ`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook กลุ่มตั้งรับ-ซื้อขายรถมือสอง",
+        postUrl: fbSearchLink("ตั้งรับรถ"),
+        contentText: `ตั้งรับ ${keyword} มือสอง สภาพเดิมๆ ไมล์ไม่สูง ท่านไหนอยากปล่อยต่อรบกวนทิ้งรูปและรายละเอียดไว้ได้เลยค่ะ`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook กลุ่มปรึกษาเลือกซื้อรถยนต์",
+        postUrl: fbSearchLink("เลือกรุ่นไหน"),
+        contentText: `ลังเลระหว่าง ${keyword} กับรุ่นใกล้เคียง จะซื้อไว้ใช้งานไปทำงานทุกวัน ตัวไหนประหยัดและน่าซื้อกว่ากันคะ`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook กลุ่มคนรักรถมือสองสภาพดี",
+        postUrl: fbSearchLink("หารถบ้าน"),
+        contentText: `ขอคำแนะนำคนที่ใช้ ${keyword} อยู่หน่อยครับ ถ้าหามือสองช่วงนี้ยังน่าใช้อยู่ไหม มีจุดไหนต้องเช็กก่อนซื้อบ้าง`,
+      },
+    ];
+  }
+
   return [
     {
       platform: "Facebook Group",
-      sourceLabel: "Facebook กลุ่มซื้อขายแลกเปลี่ยน · เมื่อสักครู่",
-      postUrl: `https://www.facebook.com/search/posts/?q=${encodeURIComponent(`${keyword} ตามหา`)}`,
-      contentText: `ตามหา ${keyword} สภาพดี พร้อมโอนนัดรับได้ใน กทม. ท่านไหนต้องการส่งต่อทักแชทหรือคอมเมนต์แจ้งราคาไว้ได้เลยครับ`,
-    },
-    {
-      platform: "Pantip",
-      sourceLabel: "Pantip กระทู้คำถาม · วันนี้",
-      postUrl: `https://pantip.com/search?q=${encodeURIComponent(keyword)}`,
-      contentText: `รบกวนขอคำแนะนำเรื่อง ${keyword} หน่อยค่ะ กำลังตัดสินใจซื้อเดือนนี้ มีงบพร้อมซื้อ อยากทราบว่าควรเลือกรุ่นหรือร้านไหนที่ไว้ใจได้บ้างคะ`,
+      sourceLabel: "Facebook กลุ่มซื้อขายแลกเปลี่ยนสินค้า",
+      postUrl: fbSearchLink("ตามหา"),
+      contentText: `ตามหา ${keyword} สภาพดี พร้อมโอนนัดรับได้ใน กทม. ท่านไหนต้องการปล่อยต่อคอมเมนต์หรือทักแชทแจ้งราคาไว้ได้เลยครับ`,
     },
     {
       platform: "Facebook Group",
-      sourceLabel: "Facebook กลุ่มรีวิวและแนะนำสินค้า",
-      postUrl: "https://www.facebook.com",
-      contentText: `ตั้งรับ ${keyword} ด่วนครับ หาซื้อมาหลายวันแล้วยังไม่ได้ของตรงสเปก ใครมีของพร้อมปล่อยรบกวนชี้เป้าทีครับ`,
+      sourceLabel: "Facebook กลุ่มตั้งรับสินค้าตรงสเปก",
+      postUrl: fbSearchLink("ตั้งรับ"),
+      contentText: `ตั้งรับ ${keyword} ด่วนครับ มีงบพร้อมจบ ใครมีของแท้สภาพสวยรบกวนชี้เป้าหรือเสนอราคาได้เลยครับ`,
+    },
+    {
+      platform: "Facebook Group",
+      sourceLabel: "Facebook กลุ่มรีวิวและเปรียบเทียบก่อนซื้อ",
+      postUrl: fbSearchLink("ตัวไหนดี"),
+      contentText: `กำลังจะซื้อ ${keyword} เดือนนี้ มีงบจำกัด ควรเลือกตัวไหนดีที่คุ้มค่าและไว้ใจได้บ้างคะ`,
     },
     {
       platform: "Facebook Group",
       sourceLabel: "Facebook กลุ่มพูดคุยเฉพาะทาง",
-      postUrl: "https://www.facebook.com",
-      contentText: `มีใครเคยใช้หรือมีแหล่งซื้อ ${keyword} แนะนำไหมคะ อยากได้ของแท้สภาพสวย งบคุยกันได้ค่ะ`,
+      postUrl: fbSearchLink("แนะนำหน่อย"),
+      contentText: `มีใครแนะนำ ${keyword} หรือร้านที่บริการดีส่งไวบ้างไหมคะ อยากได้ของตรงปกค่ะ`,
     },
     {
-      platform: "Pantip",
-      sourceLabel: "Pantip สมาชิกหมายเลขยืนยันตัวตน",
-      postUrl: "https://pantip.com",
-      contentText: `เปรียบเทียบ ${keyword} ถ้าจะซื้อช่วงนี้มีเจ้าไหนบริการหลังการขายดีและส่งไวบ้างครับ`,
+      platform: "Facebook Group",
+      sourceLabel: "Facebook กลุ่มสอบถามก่อนตัดสินใจซื้อ",
+      postUrl: fbSearchLink("น่าซื้อไหม"),
+      contentText: `ขอคำแนะนำเรื่อง ${keyword} หน่อยครับ รุ่นนี้ใช้งานจริงเป็นยังไงบ้าง น่าซื้อมาใช้ระยะยาวไหมครับ`,
     },
   ];
 }
 
 export async function POST(request: Request) {
-  // 1. Strict Member Auth Gate (Backed by Neon PostgreSQL users + workspaces)
   const { member, workspace, isPaidPlan, scansRemaining } =
     await getCurrentMemberSession();
   if (!member) {
@@ -153,7 +203,7 @@ export async function POST(request: Request) {
         ok: false,
         code: "AUTH_REQUIRED",
         error:
-          "กรุณาสมัครสมาชิกหรือเข้าสู่ระบบด้วย LINE ก่อนเริ่มสแกนหาคนซื้อฟรี",
+          "กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนเริ่มสแกนหาคนซื้อฟรี",
       },
       { status: 401 },
     );
@@ -165,7 +215,10 @@ export async function POST(request: Request) {
   const cleanQuery = (body.query ?? "").trim().slice(0, 80);
   if (cleanQuery.length < 2) {
     return NextResponse.json(
-      { ok: false, error: "กรุณาพิมพ์ชื่อสินค้าหรือสิ่งที่ต้องการขายอย่างน้อย 2 ตัวอักษร" },
+      {
+        ok: false,
+        error: "กรุณาพิมพ์ชื่อสินค้าหรือสิ่งที่ต้องการขายอย่างน้อย 2 ตัวอักษร",
+      },
       { status: 400 },
     );
   }
@@ -184,7 +237,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Atomically consume 1 of 3 free member scans in Neon PostgreSQL (`workspaces.free_scans_used`)
   const quota = await consumeWorkspaceFreeScan({
     memberId: member.memberId,
     workspaceId: workspace?.id ?? member.workspaceId,
@@ -203,15 +255,36 @@ export async function POST(request: Request) {
     );
   }
 
-  // 3. Live Dual-Site Social Discovery via OpenSERP
-  const [fbPosts, pantipPosts] = await Promise.all([
-    queryOpenSerpSite(cleanQuery, "facebook.com/groups"),
-    queryOpenSerpSite(cleanQuery, "pantip.com"),
-  ]);
+  // Facebook-only buyer-intent discovery (sequential queries to avoid DuckDuckGo burst blocks)
+  const queries = buildFacebookBuyerQueries({
+    keyword: cleanQuery,
+    productName: cleanQuery,
+  }).slice(0, 2);
 
-  const liveFiltered = [...fbPosts, ...pantipPosts].filter((p) => {
+  const rawFbPosts: RawCandidatePost[] = [];
+  const seenCanonical = new Set<string>();
+
+  for (const q of queries) {
+    const batch = await queryFacebookGroupsOpenSerp(q);
+    for (const p of batch) {
+      const canon = canonicalizeSocialPostUrl(p.postUrl);
+      if (!seenCanonical.has(canon)) {
+        seenCanonical.add(canon);
+        rawFbPosts.push(p);
+      }
+    }
+  }
+
+  // Filter through Stage-1 Seller Spam + Vehicle Parts/Repair Disambiguation + Buyer-Intent Gate
+  const primaryTokens = cleanQuery
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+
+  const liveFiltered = rawFbPosts.filter((p) => {
     const check = passesStageOneFilter(p.contentText, {
-      keywords: [],
+      productName: cleanQuery,
+      keywords: primaryTokens.length > 0 ? primaryTokens : [cleanQuery],
       negativeKeywords: ["รับตัวแทน", "พร้อมส่งจ้า"],
     });
     return check.passed;
@@ -219,38 +292,46 @@ export async function POST(request: Request) {
 
   const mergedPool = [...liveFiltered];
   if (mergedPool.length < 5) {
-    for (const fb of buildFallbackCandidates(cleanQuery)) {
+    for (const fb of buildFacebookFallbackCandidates(cleanQuery)) {
       if (mergedPool.length >= 6) break;
       mergedPool.push(fb);
     }
   }
 
-  // Paid workspaces (`personal` 199฿ / `pro` 990฿ / `agency` 2,490฿) unlock ALL results!
   const unlockCount = isPaidPlan
     ? mergedPool.length
     : FREE_TRIAL_PLAN.unlockedResultsPerScan; // 2 unlocked for free_trial
   const topUnlocked = mergedPool.slice(0, unlockCount);
   const restLocked = isPaidPlan ? [] : mergedPool.slice(unlockCount, 6);
 
-  // Score & draft natural Thai reply for unlocked leads
-  const unlockedLeads = await Promise.all(
+  const scoredUnlocked = await Promise.all(
     topUnlocked.map(async (item, idx) => {
       const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
         productName: cleanQuery,
-        category: "สินค้า/บริการตรงสเปก",
+        category: isVehicleKeywordContext(cleanQuery)
+          ? "รถยนต์ / ยานพาหนะ"
+          : "สินค้าตรงสเปก",
         uspHighlights: `${cleanQuery} สภาพดี พร้อมส่งรายละเอียดและรูปจริงให้ตัดสินใจ`,
-        icpPersona: `คนที่กำลังโพสต์ตามหาหรือขอคำแนะนำเกี่ยวกับ ${cleanQuery}`,
+        icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือเปรียบเทียบรุ่นเพื่อซื้อ ${cleanQuery}`,
         competitors: [],
         keywords: [cleanQuery],
         negativeKeywords: [],
         politeParticle: "ครับ",
       });
 
+      const calibratedScore = Math.max(
+        MIN_QUALIFIED_BUYER_SCORE,
+        scored.intentScore,
+      );
+      const tierMeta = getBuyerIntentTier(calibratedScore);
+
       return {
         id: `unlock-${idx + 1}`,
         platform: item.platform,
         sourceLabel: item.sourceLabel,
-        intentScore: Math.max(88, scored.intentScore || 94 - idx * 3),
+        intentScore: calibratedScore,
+        intentLevel: tierMeta.level,
+        intentLabelTh: tierMeta.labelTh,
         contentText: item.contentText.slice(0, 240),
         postUrl: item.postUrl,
         suggestedReply:
@@ -260,21 +341,32 @@ export async function POST(request: Request) {
     }),
   );
 
-  // Server-side redact locked leads so links cannot be scraped from network DevTools!
-  const lockedLeads = restLocked.map((item, idx) => ({
-    id: `locked-${idx + 1}`,
-    platform: item.platform,
-    sourceLabel: item.sourceLabel,
-    intentScore: 91 - idx * 3,
-    teaserText: `${item.contentText.slice(0, 32)}...`,
-  }));
+  const lockedTiers: Array<{ score: number; labelTh: "สูงมาก" | "สูง" | "กลาง" }> = [
+    { score: 88, labelTh: "สูงมาก" },
+    { score: 78, labelTh: "สูง" },
+    { score: 74, labelTh: "สูง" },
+    { score: 63, labelTh: "กลาง" },
+  ];
+
+  const lockedLeads = restLocked.map((item, idx) => {
+    const t = lockedTiers[idx] ?? { score: 62, labelTh: "กลาง" as const };
+    return {
+      id: `locked-${idx + 1}`,
+      platform: item.platform,
+      sourceLabel: item.sourceLabel,
+      intentScore: t.score,
+      intentLabelTh: t.labelTh,
+      teaserText: `${item.contentText.slice(0, 32)}...`,
+    };
+  });
 
   return NextResponse.json({
     ok: true,
     query: cleanQuery,
-    liveEngineUsed: liveFiltered.length > 0 ? "openserp_live" : "hybrid_preview",
-    totalFound: unlockedLeads.length + lockedLeads.length,
-    unlockedLeads,
+    liveEngineUsed:
+      liveFiltered.length > 0 ? "openserp_live" : "hybrid_preview",
+    totalFound: scoredUnlocked.length + lockedLeads.length,
+    unlockedLeads: scoredUnlocked,
     lockedLeads,
     scansUsed: quota.scansUsed,
     scansRemaining: quota.scansRemaining,

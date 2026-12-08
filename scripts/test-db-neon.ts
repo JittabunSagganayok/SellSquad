@@ -393,7 +393,7 @@ async function main() {
     // TC-DB-09: T2.2 Stage-1 Spam Filter (with decomposed Thai Sara Am) + Persist `social_posts_raw`, `social_leads`, `lead_reply_drafts`
     const runTag = Date.now();
     const postUrl1 = `https://www.facebook.com/groups/999001/permalink/${runTag}01`;
-    const postUrl2 = `https://pantip.com/topic/${runTag}02`;
+    const postUrl2 = `https://www.facebook.com/groups/999002/posts/${runTag}02`;
     const spamUrl = `https://www.facebook.com/groups/999001/permalink/${runTag}03`;
 
     insertedRawPostHashes.add(computeExternalPostHash(postUrl1));
@@ -409,17 +409,17 @@ async function main() {
           // Contains decomposed Thai Sara Am "แนะนํา" (\u0E19\u0E4D\u0E32) as seen on real Facebook titles!
           platform: "facebook",
           postUrl: `${postUrl1}?fbclid=IwAR123456`,
-          groupOrSourceName: "กลุ่มรีวิวสกินแคร์",
+          groupOrSourceName: "Facebook กลุ่มรีวิวสกินแคร์",
           contentText:
             "ช่วยแนะนําเซรั่ม ลดรอยสิว สำหรับคนผิวแพ้ง่ายหน่อยค่ะ งบไม่เกินพัน ตัวไหนดีคะ",
           engine: "injected",
         },
         {
-          platform: "pantip",
+          platform: "facebook",
           postUrl: postUrl2,
-          groupOrSourceName: "Pantip โต๊ะเครื่องแป้ง",
+          groupOrSourceName: "Facebook กลุ่มคนรักผิวใส",
           contentText:
-            "ขอคำแนะนำตัวช่วยลดรอยสิว รอยดำหลังสิวหายหน่อยครับ ใช้ตัวไหนไม่แสบผิวบ้าง",
+            "ตามหาเซรั่มลดรอยสิว สูตรอ่อนโยนไม่มีน้ำหอม พร้อมโอนครับ ใครแนะนำพิกัดซื้อได้บ้าง",
           engine: "injected",
         },
         {
@@ -480,10 +480,10 @@ async function main() {
           engine: "injected",
         },
         {
-          platform: "pantip",
+          platform: "facebook",
           postUrl: `${postUrl2}/?utm_medium=social`,
           contentText:
-            "ขอคำแนะนำตัวช่วยลดรอยสิว รอยดำหลังสิวหายหน่อยครับ ใช้ตัวไหนไม่แสบผิวบ้าง",
+            "ตามหาเซรั่มลดรอยสิว สูตรอ่อนโยนไม่มีน้ำหอม พร้อมโอนครับ ใครแนะนำพิกัดซื้อได้บ้าง",
           engine: "injected",
         },
       ],
@@ -501,11 +501,14 @@ async function main() {
       "  ✅ [TC-DB-10] T2.2 กันโพสต์ซ้ำด้วย external_post_hash (รวมถึง m.facebook.com / fbclid / utm_*) ไม่บันทึกซ้ำลง DB 100%",
     );
 
-    // TC-DB-11: T2.2 Live End-to-End OpenSERP -> Neon PostgreSQL Scan (Zero Mock!)
+    // TC-DB-11: Live End-to-End Facebook-Only "Honda" Car-Buyer Scan -> Neon PostgreSQL (Zero Pantip, Zero Parts/Garage Noise!)
     const liveScanCamp = await createCampaignForWorkspace(createdWorkspaceId, {
       ...SAMPLE_CAMPAIGN,
-      productName: "Live OpenSERP ClearSkin Test",
-      keywords: ["ลดรอยสิว"],
+      productName: "Honda รถบ้านมือสอง",
+      category: "รถยนต์ / มอเตอร์ไซค์",
+      uspHighlights: "รถบ้านเจ้าของขายเอง สภาพดี ไม่เคยชนหนัก นัดดูรถ กทม.",
+      icpPersona: "คนที่กำลังโพสต์ตามหาหรือเปรียบเทียบรุ่นเพื่อซื้อรถ Honda",
+      keywords: ["honda", "city", "hrv", "freed", "click"],
       negativeKeywords: ["รับตัวแทน"],
     });
 
@@ -517,6 +520,15 @@ async function main() {
 
     for (const lead of liveReport.newLeads) {
       insertedRawPostHashes.add(lead.externalPostHash);
+      assert.equal(
+        lead.platform,
+        "facebook",
+        "Expected 100% Facebook leads (Pantip completely removed)",
+      );
+      assert.ok(
+        ["สูงมาก", "สูง", "กลาง"].includes(lead.intentLabelTh),
+        `Expected calibrated 3-level intentLabelTh, got ${lead.intentLabelTh}`,
+      );
     }
 
     assert.ok(
@@ -525,14 +537,14 @@ async function main() {
     );
     assert.ok(
       liveReport.fetchedCount > 0,
-      "Expected live OpenSERP to fetch real Facebook/Pantip posts",
+      "Expected live OpenSERP to fetch real Facebook Group permalinks for Honda",
     );
     assert.ok(
       liveReport.newLeadsSavedCount > 0,
-      "Expected at least 1 real live social lead saved to Neon PostgreSQL",
+      "Expected at least 1 real live Honda car-buyer lead saved to Neon PostgreSQL",
     );
     console.log(
-      `  ✅ [TC-DB-11] T2.2 Live End-to-End OpenSERP -> Neon PostgreSQL: ดึงโพสต์จริง ${liveReport.fetchedCount} รายการ และบันทึกลูกค้าจริง ${liveReport.newLeadsSavedCount} รายการสำเร็จ`,
+      `  ✅ [TC-DB-11] Live Facebook-Only 'Honda' Scan -> Neon: ดึงโพสต์จริง ${liveReport.fetchedCount} รายการ · ตัดอะไหล่/อู่/เซลล์ออก ${liveReport.filteredNoiseCount} รายการ · บันทึกคนหาซื้อรถจริง ${liveReport.newLeadsSavedCount} รายการ (ระดับ: ${liveReport.newLeads.map((l) => l.intentLabelTh).join(", ")})`,
     );
 
     // TC-DB-12: T2.3 Lead Inbox Query (`listLeadsForWorkspace`) — 3-tone drafts join, Intent Score sort, campaign filter & tenant isolation

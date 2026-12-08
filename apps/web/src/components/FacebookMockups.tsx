@@ -93,7 +93,7 @@ export function FbRadarToLineMockup() {
               LINE OA · SellScout แจ้งเตือนลูกค้าพร้อมซื้อ
             </span>
             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold">
-              โอกาสซื้อ 95%
+              โอกาสซื้อ: สูงมาก
             </span>
           </div>
           <div className="p-3.5">

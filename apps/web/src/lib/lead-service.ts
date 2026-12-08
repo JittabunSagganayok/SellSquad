@@ -1,3 +1,4 @@
+import { type BuyerIntentLevel, getBuyerIntentTier } from "@sellsquad/ai";
 import {
   campaigns,
   getDb,
@@ -6,7 +7,7 @@ import {
   socialPostsRaw,
   workspaces,
 } from "@sellsquad/db";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { CampaignFenceError } from "./campaign-service";
 import { isPlanPaidActive } from "./member-session";
@@ -31,6 +32,8 @@ export interface LeadInboxItem {
   groupOrSourceName: string | null;
   contentText: string;
   intentScore: number;
+  intentLevel: BuyerIntentLevel;
+  intentLabelTh: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   buyerStage: string;
   status: "new" | "notified" | "opened" | "replied" | "ignored";
@@ -86,8 +89,12 @@ export async function listLeadsForWorkspace(params: {
     ? and(
         eq(socialLeads.workspaceId, params.workspaceId),
         eq(socialLeads.campaignId, params.campaignId),
+        ne(socialPostsRaw.platform, "pantip"),
       )
-    : eq(socialLeads.workspaceId, params.workspaceId);
+    : and(
+        eq(socialLeads.workspaceId, params.workspaceId),
+        ne(socialPostsRaw.platform, "pantip"),
+      );
 
   const orderClauses =
     params.sortBy === "newest"
@@ -171,6 +178,8 @@ export async function listLeadsForWorkspace(params: {
       polite_admin: "",
     };
 
+    const tier = getBuyerIntentTier(row.lead.intentScore);
+
     return {
       id: row.lead.id,
       campaignId: row.lead.campaignId,
@@ -182,6 +191,8 @@ export async function listLeadsForWorkspace(params: {
       groupOrSourceName: row.rawPost.groupOrSourceName,
       contentText: row.rawPost.contentText,
       intentScore: row.lead.intentScore,
+      intentLevel: tier.level,
+      intentLabelTh: tier.labelTh,
       intentSummary: row.lead.intentSummary,
       buyerStage: row.lead.buyerStage,
       status: row.lead.status,
@@ -293,6 +304,7 @@ export interface DashboardRealStats {
     postUrl: string;
     contentText: string;
     intentScore: number;
+    intentLabelTh: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
     status: string;
     createdAt: string;
   }>;
@@ -334,7 +346,12 @@ export async function getDashboardOverviewStats(
       eq(socialLeads.externalPostHash, socialPostsRaw.externalPostHash),
     )
     .innerJoin(campaigns, eq(socialLeads.campaignId, campaigns.id))
-    .where(eq(socialLeads.workspaceId, workspaceId))
+    .where(
+      and(
+        eq(socialLeads.workspaceId, workspaceId),
+        ne(socialPostsRaw.platform, "pantip"),
+      ),
+    )
     .orderBy(desc(socialLeads.createdAt), desc(socialLeads.intentScore));
 
   const startOfToday = new Date();
@@ -351,7 +368,7 @@ export async function getDashboardOverviewStats(
     if (r.lead.createdAt >= startOfToday) {
       todayLeads++;
     }
-    if (r.lead.intentScore >= 80) {
+    if (r.lead.intentScore >= 70) {
       highIntentLeads++;
     }
     if (r.lead.status === "new" || r.lead.status === "notified") {
@@ -387,6 +404,7 @@ export async function getDashboardOverviewStats(
       postUrl: r.rawPost.postUrl,
       contentText: r.rawPost.contentText,
       intentScore: r.lead.intentScore,
+      intentLabelTh: getBuyerIntentTier(r.lead.intentScore).labelTh,
       status: r.lead.status,
       createdAt: r.lead.createdAt.toISOString(),
     })),

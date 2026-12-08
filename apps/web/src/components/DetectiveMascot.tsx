@@ -8,19 +8,19 @@ import { useEffect, useState } from "react";
 const LIVE_BUYER_SIGNALS = [
   {
     source: "Facebook Group · รีวิวสกินแคร์",
-    match: "96%",
+    match: "สูงมาก",
     quote: "มีใครแนะนำเซรั่มลดรอยสิวผิวแพ้ง่าย งบไม่เกินพันบ้างไหมคะ",
     status: "แจ้งเตือนเข้า LINE OA แล้ว",
   },
   {
-    source: "Pantip · โต๊ะเครื่องแป้ง",
-    match: "94%",
-    quote: "คลินิกเลเซอร์หลุมสิวแถวสยามที่ไหนเห็นผลจริง ไม่ยัดคอร์สครับ",
+    source: "Facebook Group · ซื้อขายรถยนต์บ้าน",
+    match: "สูงมาก",
+    quote: "ตามหา Honda Civic FE รถบ้านเจ้าของขายเอง งบพร้อมจบสดใน กทม. ครับ",
     status: "ร่างคำตอบ 3 โทนพร้อมส่ง",
   },
   {
     source: "Facebook Page · คอมเมนต์ลูกค้า",
-    match: "98%",
+    match: "สูงมาก",
     quote: "สนใจเซ็ตคู่ 2 ขวดค่ะ ผิวแพ้ง่ายใช้ได้ไหม ขอเลขบัญชีได้เลยค่ะ",
     status: "ส่ง Inbox ปิดการขายอัตโนมัติ",
   },
@@ -165,8 +165,8 @@ export function DetectiveHeroMascot() {
             </span>
             {signal.source}
           </span>
-          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-700 ring-1 ring-emerald-200/70">
-            โอกาสซื้อ {signal.match}
+          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
+            โอกาสซื้อ: {signal.match}
           </span>
         </div>
 

@@ -34,6 +34,7 @@ interface LeadInboxItem {
   groupOrSourceName: string | null;
   contentText: string;
   intentScore: number;
+  intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   buyerStage: string;
   status: "new" | "notified" | "opened" | "replied" | "ignored";
@@ -99,17 +100,35 @@ function getStatusBadge(status: LeadInboxItem["status"]): {
   }
 }
 
+function getIntentBadgeStyle(
+  score: number,
+  provided?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ",
+): { label: string; className: string } {
+  const label =
+    provided ?? (score >= 85 ? "สูงมาก" : score >= 70 ? "สูง" : "กลาง");
+  if (label === "สูงมาก") {
+    return {
+      label: "สูงมาก",
+      className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    };
+  }
+  if (label === "สูง") {
+    return {
+      label: "สูง",
+      className: "border-sky-200 bg-sky-50 text-sky-700",
+    };
+  }
+  return {
+    label: "กลาง",
+    className: "border-amber-200 bg-amber-50 text-amber-800",
+  };
+}
+
 function getPlatformStyle(platform: string): {
   label: string;
   className: string;
 } {
   const lower = platform.toLowerCase();
-  if (lower.includes("pantip")) {
-    return {
-      label: "Pantip",
-      className: "bg-indigo-600 text-white",
-    };
-  }
   if (lower.includes("facebook")) {
     return {
       label: "Facebook",
@@ -400,7 +419,7 @@ export default function LeadInboxPage() {
                 onChange={(e) => setSortBy(e.target.value as LeadSortOption)}
                 className="bg-transparent font-semibold text-slate-700 outline-none"
               >
-                <option value="intent_desc">โอกาสซื้อสูงสุดก่อน</option>
+                <option value="intent_desc">โอกาสซื้อ: สูงมาก → กลาง</option>
                 <option value="newest">เวลาที่พบล่าสุดก่อน</option>
               </select>
             </div>
@@ -439,7 +458,7 @@ export default function LeadInboxPage() {
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {campaigns.length === 0
-              ? "เลือกโหมดที่ตรงกับคุณเพื่อเริ่มส่องหาคนอยากซื้อบน Facebook และ Pantip"
+              ? "เลือกโหมดที่ตรงกับคุณเพื่อเริ่มส่องหาคนอยากซื้อบนกลุ่ม Facebook สาธารณะ"
               : "เมื่อเรดาร์ตรวจพบคนโพสต์ตามหาสินค้า โพสต์และร่างคำตอบ 3 โทนจะปรากฏที่นี่ทันที"}
           </p>
 
@@ -522,8 +541,21 @@ export default function LeadInboxPage() {
                         ? ` (${formatThaiDateTime(lead.repliedAt)})`
                         : ""}
                     </span>
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-bold text-emerald-700">
-                      โอกาสซื้อ {lead.intentScore}%
+                    <span
+                      className={`rounded-full border px-3 py-0.5 text-xs font-bold ${
+                        getIntentBadgeStyle(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).className
+                      }`}
+                    >
+                      โอกาสซื้อ:{" "}
+                      {
+                        getIntentBadgeStyle(
+                          lead.intentScore,
+                          lead.intentLabelTh,
+                        ).label
+                      }
                     </span>
                   </div>
                 </div>

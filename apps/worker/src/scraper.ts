@@ -8,7 +8,7 @@ import type { Cookie } from "playwright";
 const execFileAsync = promisify(execFile);
 
 export interface ScrapedSocialPost {
-  platform: "facebook" | "pantip" | "reddit";
+  platform: "facebook" | "reddit";
   postUrl: string;
   title: string;
   contentText: string;
@@ -49,14 +49,13 @@ function resolveLocalOpenSerpBinary(): string | null {
  */
 export async function fetchWideSocialPostsViaOpenSerp(params: {
   keywords: string[];
-  sites?: Array<"facebook.com/groups" | "facebook.com" | "pantip.com">;
+  sites?: Array<"facebook.com/groups" | "facebook.com">;
   limitPerSite?: number;
 }): Promise<ScrapedSocialPost[]> {
-  const sites = params.sites ?? ["facebook.com/groups", "pantip.com"];
+  const sites = params.sites ?? ["facebook.com/groups"];
   const limit = params.limitPerSite ?? 6;
   const baseKeywords = params.keywords.join(" ");
-  // Add Thai buyer-intent hint words so SERP prioritizes real questions over brand ads
-  const buyerQuery = `${baseKeywords} แนะนำหน่อย OR ตัวไหนดี`;
+  const buyerQuery = `${baseKeywords} ตามหา`;
 
   const openSerpServerUrl = process.env.OPENSERP_URL?.trim();
   const localBin = resolveLocalOpenSerpBinary();
@@ -103,24 +102,23 @@ export async function fetchWideSocialPostsViaOpenSerp(params: {
       if (item.type === "ad") continue;
       const url = item.url?.trim();
       if (!url || seenUrls.has(url)) continue;
-      if (!url.includes("facebook.com") && !url.includes("pantip.com")) {
+      if (
+        !url.includes("facebook.com") ||
+        (!url.includes("/permalink/") &&
+          !url.includes("/posts/") &&
+          !url.includes("story_fbid") &&
+          !url.includes("/share/p/"))
+      ) {
         continue;
       }
       seenUrls.add(url);
 
-      const platform: ScrapedSocialPost["platform"] = site.includes("pantip")
-        ? "pantip"
-        : "facebook";
-
       collected.push({
-        platform,
+        platform: "facebook",
         postUrl: url,
         title: item.title ?? "",
         contentText: `${item.title ?? ""} — ${item.snippet ?? ""}`.trim(),
-        authorOrSource:
-          platform === "pantip"
-            ? "Pantip กระทู้ถาม-ตอบ"
-            : "Facebook กลุ่มสาธารณะ",
+        authorOrSource: "Facebook กลุ่มสาธารณะ",
         engineUsed: "OpenSERP (Zero-Login Default)",
       });
     }

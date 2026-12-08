@@ -87,8 +87,8 @@ async function runLiveDualModeRadarTest() {
   );
   const widePosts = await fetchWideSocialPostsViaOpenSerp({
     keywords,
-    sites: ["facebook.com/groups", "pantip.com"],
-    limitPerSite: 5,
+    sites: ["facebook.com/groups"],
+    limitPerSite: 6,
   });
   allPosts.push(...widePosts);
   console.log(`   ✓ OpenSERP ดึงโพสต์จริงมาได้ ${widePosts.length} รายการ\n`);

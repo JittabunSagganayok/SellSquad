@@ -210,8 +210,8 @@ export default function LandingPage() {
                   จับทุกโพสต์ที่คนกำลังถามหาสินค้าคุณ แล้วเด้งเข้า LINE ทันที
                 </h3>
                 <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
-                  ระบบกวาดโพสต์สาธารณะจาก Facebook, Pantip และ Reddit ตลอด 24 ชั่วโมง
-                  ตัดโพสต์แม่ค้าขายของทิ้งให้อัตโนมัติ แล้วคัดเฉพาะคนที่มีโอกาสซื้อจริงส่งตรงเข้า
+                  ระบบกวาดโพสต์สาธารณะจากกลุ่มซื้อขายและชุมชนบน Facebook ตลอด 24 ชั่วโมง
+                  ตัดโพสต์ขายของ อู่ซ่อม และอะไหล่ที่ไม่เกี่ยวทิ้งให้อัตโนมัติ แล้วคัดเฉพาะคนที่มีโอกาสซื้อจริงส่งตรงเข้า
                   LINE Official Account ของคุณ
                 </p>
                 <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
@@ -221,7 +221,7 @@ export default function LandingPage() {
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    AI ให้คะแนนความอยากซื้อ (Intent Score 0–100%) รายโพสต์
+                    AI แยกเกณฑ์ระดับโอกาสซื้อแม่นยำ (สูงมาก / สูง / กลาง) รายโพสต์
                   </li>
                 </ul>
               </ScrollReveal>

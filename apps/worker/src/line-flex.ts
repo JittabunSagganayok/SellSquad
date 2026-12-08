@@ -1,3 +1,5 @@
+import { getBuyerIntentTier } from "@sellsquad/ai";
+
 export interface LineHotLeadFlexPayload {
   lineUserId: string;
   productName: string;
@@ -14,10 +16,11 @@ export interface LineHotLeadFlexPayload {
 export async function pushLineHotLeadFlexAlert(
   payload: LineHotLeadFlexPayload,
 ): Promise<{ sent: boolean }> {
+  const tier = getBuyerIntentTier(payload.intentScore);
   const token = process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN;
   if (!token) {
     console.log(
-      `[LINE Preview] Hot Lead (${payload.intentScore}%) -> ${payload.lineUserId}: ${payload.postSnippet.slice(0, 60)}`,
+      `[LINE Preview] Hot Lead (โอกาสซื้อ: ${tier.labelTh}) -> ${payload.lineUserId}: ${payload.postSnippet.slice(0, 60)}`,
     );
     return { sent: false };
   }
@@ -33,7 +36,7 @@ export async function pushLineHotLeadFlexAlert(
       messages: [
         {
           type: "flex",
-          altText: `🔥 SellScout พบลูกค้าพร้อมซื้อ (${payload.intentScore}%) สำหรับ ${payload.productName}`,
+          altText: `🔥 SellScout พบลูกค้าพร้อมซื้อ (โอกาสซื้อ: ${tier.labelTh}) สำหรับ ${payload.productName}`,
           contents: {
             type: "bubble",
             body: {
@@ -43,7 +46,7 @@ export async function pushLineHotLeadFlexAlert(
               contents: [
                 {
                   type: "text",
-                  text: `⚡ โอกาสซื้อ ${payload.intentScore}% · ${payload.platform}`,
+                  text: `⚡ โอกาสซื้อ: ${tier.labelTh} · ${payload.platform}`,
                   weight: "bold",
                   color: "#059669",
                   size: "xs",

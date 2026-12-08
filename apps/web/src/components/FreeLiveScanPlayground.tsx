@@ -22,6 +22,7 @@ interface UnlockedLeadItem {
   platform: string;
   sourceLabel: string;
   intentScore: number;
+  intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   contentText: string;
   postUrl: string;
   suggestedReply: string;
@@ -32,7 +33,33 @@ interface LockedLeadItem {
   platform: string;
   sourceLabel: string;
   intentScore: number;
+  intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   teaserText: string;
+}
+
+function getIntentLabelFromScore(
+  score: number,
+  provided?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ",
+): { label: string; badgeClass: string } {
+  const label =
+    provided ?? (score >= 85 ? "สูงมาก" : score >= 70 ? "สูง" : "กลาง");
+  if (label === "สูงมาก") {
+    return {
+      label: "สูงมาก",
+      badgeClass:
+        "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+    };
+  }
+  if (label === "สูง") {
+    return {
+      label: "สูง",
+      badgeClass: "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80",
+    };
+  }
+  return {
+    label: "กลาง",
+    badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80",
+  };
 }
 
 interface MemberInfo {
@@ -43,7 +70,7 @@ interface MemberInfo {
 
 const PRESET_EXAMPLES = [
   { label: "Rolex Submariner มือสอง", tag: "นาฬิกา/แบรนด์เนม" },
-  { label: "ขาย Honda Civic FE", tag: "รถบ้านมือสอง" },
+  { label: "Honda Civic FE", tag: "รถยนต์มือสอง" },
   { label: "กระเป๋า Celine มือสอง", tag: "ส่งต่อของสะสม" },
   { label: "เซรั่มลดรอยสิวผิวแพ้ง่าย", tag: "ร้านค้า/แบรนด์" },
 ];
@@ -470,8 +497,21 @@ export function FreeLiveScanPlayground() {
                       <span className="text-[11px] font-bold text-slate-600">
                         {lead.sourceLabel}
                       </span>
-                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-700 ring-1 ring-emerald-200/80">
-                        โอกาสซื้อ {lead.intentScore}%
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          getIntentLabelFromScore(
+                            lead.intentScore,
+                            lead.intentLabelTh,
+                          ).badgeClass
+                        }`}
+                      >
+                        โอกาสซื้อ:{" "}
+                        {
+                          getIntentLabelFromScore(
+                            lead.intentScore,
+                            lead.intentLabelTh,
+                          ).label
+                        }
                       </span>
                     </div>
                     <p className="font-body mt-2 text-xs leading-relaxed font-medium text-slate-900">
@@ -540,7 +580,13 @@ export function FreeLiveScanPlayground() {
                         พร้อมซื้อนัดรับได้รบกวนทักแชทแจ้งรายละเอียด
                       </span>
                       <span className="font-bold text-emerald-700">
-                        โอกาสซื้อ {item.intentScore}%
+                        โอกาสซื้อ:{" "}
+                        {
+                          getIntentLabelFromScore(
+                            item.intentScore,
+                            item.intentLabelTh,
+                          ).label
+                        }
                       </span>
                     </div>
                   ))}

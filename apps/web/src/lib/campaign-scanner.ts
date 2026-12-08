@@ -4,7 +4,10 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import {
+  type BuyerIntentLevel,
+  getBuyerIntentTier,
   isGeminiConfigured,
+  isVehicleKeywordContext,
   passesStageOneFilter,
   scoreSocialPostAndDraftReplies,
 } from "@sellsquad/ai";
@@ -40,8 +43,10 @@ const TRACKING_QUERY_PARAMS = new Set([
   "__tn__",
 ]);
 
+export const MIN_QUALIFIED_BUYER_SCORE = 55;
+
 export interface CandidateSocialPost {
-  platform: "facebook" | "pantip" | "reddit" | "x" | "linkedin";
+  platform: "facebook" | "reddit" | "x" | "linkedin";
   postUrl: string;
   authorName?: string | null;
   groupOrSourceName?: string | null;
@@ -57,6 +62,8 @@ export interface SavedLeadPreview {
   groupOrSourceName: string | null;
   contentText: string;
   intentScore: number;
+  intentLevel: BuyerIntentLevel;
+  intentLabelTh: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   intentSummary: string;
   buyerStage: string;
   defaultReply: string;
@@ -87,6 +94,36 @@ interface OpenSerpResultItem {
 }
 
 /**
+ * Accepts ONLY individual Facebook post permalinks (rejecting dealer pages, shop profiles,
+ * and generic group landing homepages like `facebook.com/groups/12345` that lack a post ID).
+ */
+export function isFacebookPostPermalink(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase();
+    if (!host.endsWith("facebook.com")) return false;
+
+    const path = u.pathname.toLowerCase();
+    if (
+      path.includes("/permalink/") ||
+      path.includes("/posts/") ||
+      path.includes("/share/p/")
+    ) {
+      return true;
+    }
+    if (
+      u.searchParams.has("story_fbid") ||
+      u.searchParams.has("multi_permalinks")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Canonicalizes a social URL (unifies Facebook mobile/desktop subdomains and strips tracking params)
  * before computing a deterministic 64-char SHA-256 `external_post_hash`.
  */
@@ -102,8 +139,6 @@ export function canonicalizeSocialPostUrl(rawUrl: string): string {
       host === "facebook.com"
     ) {
       host = "www.facebook.com";
-    } else if (host === "m.pantip.com") {
-      host = "pantip.com";
     }
 
     const keptParams: Array<[string, string]> = [];
@@ -137,11 +172,35 @@ export function computeExternalPostHash(postUrl: string): string {
     .digest("hex");
 }
 
-function resolveMonorepoRoot(): string {
-  const candidates = [
-    resolve(process.cwd(), "../.."),
-    process.cwd(),
+/**
+ * Builds clean, non-OR Facebook Group buyer-intent search queries tailored to the product domain
+ * (avoiding DuckDuckGo `OR` operator escaping `site:facebook.com/groups`).
+ */
+export function buildFacebookBuyerQueries(params: {
+  keyword: string;
+  productName?: string;
+  category?: string;
+}): string[] {
+  const clean = params.keyword.trim();
+  const contextText = `${params.productName ?? ""} ${params.category ?? ""} ${clean}`;
+
+  if (isVehicleKeywordContext(contextText)) {
+    return [
+      `${clean} ตามหารถ`,
+      `${clean} ซื้อรุ่นไหนดี`,
+      `${clean} เลือกรุ่นไหน`,
+    ];
+  }
+
+  return [
+    `${clean} ตามหา`,
+    `${clean} ตั้งรับ`,
+    `${clean} ตัวไหนดี`,
   ];
+}
+
+function resolveMonorepoRoot(): string {
+  const candidates = [resolve(process.cwd(), "../.."), process.cwd()];
   for (const dir of candidates) {
     if (existsSync(resolve(dir, "packages/db"))) {
       return dir;
@@ -178,12 +237,11 @@ function resolveFbSessionPath(): string | null {
   return null;
 }
 
-async function queryOpenSerpForKeyword(
-  keyword: string,
-  site: "facebook.com/groups" | "pantip.com",
-  limit = 6,
+async function runSingleFacebookGroupOpenSerpQuery(
+  buyerQuery: string,
+  limit = 7,
 ): Promise<CandidateSocialPost[]> {
-  const buyerQuery = `${keyword} แนะนำ`;
+  const site = "facebook.com/groups";
   const serverUrl = process.env.OPENSERP_URL?.trim();
   const localBin = resolveOpenSerpBinary();
   let items: OpenSerpResultItem[] = [];
@@ -220,7 +278,7 @@ async function queryOpenSerpForKeyword(
     }
   } catch (err) {
     console.warn(
-      `[SellScout Radar] OpenSERP search warning (${site} / "${keyword}"):`,
+      `[SellScout Radar] OpenSERP Facebook search warning ("${buyerQuery}"):`,
       err instanceof Error ? err.message : err,
     );
   }
@@ -229,31 +287,19 @@ async function queryOpenSerpForKeyword(
   for (const item of items) {
     if (item.type === "ad") continue;
     const rawUrl = item.url?.trim();
-    if (!rawUrl) continue;
+    if (!rawUrl || !isFacebookPostPermalink(rawUrl)) continue;
 
-    let host = "";
-    try {
-      host = new URL(rawUrl).hostname.toLowerCase();
-    } catch {
-      continue;
-    }
-
-    const isFb = host.endsWith("facebook.com");
-    const isPantip = host.endsWith("pantip.com");
-    if (!isFb && !isPantip) continue;
-
-    const text = [item.title?.trim(), item.snippet?.trim()]
-      .filter(Boolean)
-      .join(" — ");
+    const cleanTitle = (item.title ?? "")
+      .replace(/\s*[|-]\s*Facebook\s*$/i, "")
+      .trim();
+    const text = [cleanTitle, item.snippet?.trim()].filter(Boolean).join(" — ");
     if (!text) continue;
 
     out.push({
-      platform: isPantip ? "pantip" : "facebook",
+      platform: "facebook",
       postUrl: rawUrl,
       authorName: null,
-      groupOrSourceName: isPantip
-        ? "Pantip กระทู้ถาม-ตอบ"
-        : "Facebook กลุ่มสาธารณะ",
+      groupOrSourceName: "Facebook กลุ่มสาธารณะ",
       contentText: text,
       engine: "openserp",
     });
@@ -262,21 +308,35 @@ async function queryOpenSerpForKeyword(
   return out;
 }
 
-async function discoverPostsViaOpenSerp(
-  keywords: string[],
-): Promise<CandidateSocialPost[]> {
-  // Run sequentially to avoid DuckDuckGo simultaneous-request rate limiting & profile contention
-  const searchTerms = keywords
+async function discoverFacebookPostsViaOpenSerp(params: {
+  keywords: string[];
+  productName: string;
+  category: string;
+}): Promise<CandidateSocialPost[]> {
+  const searchTerms = params.keywords
     .map((k) => k.trim())
     .filter(Boolean)
     .slice(0, 2);
 
-  const collected: CandidateSocialPost[] = [];
+  const queriesToRun: string[] = [];
   for (const term of searchTerms) {
-    const fb = await queryOpenSerpForKeyword(term, "facebook.com/groups", 6);
-    collected.push(...fb);
-    const pantip = await queryOpenSerpForKeyword(term, "pantip.com", 6);
-    collected.push(...pantip);
+    const built = buildFacebookBuyerQueries({
+      keyword: term,
+      productName: params.productName,
+      category: params.category,
+    });
+    for (const q of built) {
+      if (!queriesToRun.includes(q)) {
+        queriesToRun.push(q);
+      }
+    }
+  }
+
+  // Cap at 4 sequential OpenSERP queries per scan to keep response snappy & avoid DuckDuckGo rate limits
+  const collected: CandidateSocialPost[] = [];
+  for (const q of queriesToRun.slice(0, 4)) {
+    const hits = await runSingleFacebookGroupOpenSerpQuery(q, 7);
+    collected.push(...hits);
   }
 
   return collected;
@@ -329,7 +389,7 @@ async function discoverPostsViaCrawleeWorker(params: {
       platform: "facebook",
       postUrl: p.postUrl,
       authorName: p.authorOrSource ?? null,
-      groupOrSourceName: "Facebook Group (Deep Crawl)",
+      groupOrSourceName: "Facebook Group (เจาะลึก)",
       contentText: p.contentText,
       engine: "crawlee",
     }));
@@ -343,13 +403,13 @@ async function discoverPostsViaCrawleeWorker(params: {
 }
 
 /**
- * Executes an end-to-end Campaign Scan:
+ * Executes an end-to-end Facebook Buyer Campaign Scan:
  * 1. Verifies campaign & tenant ownership (+ consumes free scan quota on manual free_trial scans)
- * 2. Scrapes live social posts via OpenSERP (+ Crawlee if `targetGroupUrls` & `fb-session.json` present)
+ * 2. Scrapes real Facebook Group post permalinks via OpenSERP (+ Crawlee if `targetGroupUrls` & `fb-session.json` present)
  * 3. Deduplicates against `social_leads` using `external_post_hash` BEFORE calling AI
- * 4. Applies Stage-1 Thai Seller Spam & Keyword filter
- * 5. Calls Gemini 2.5 Flash (`GEMINI_API_KEY`) to score buying intent & draft 3 Thai reply tones
- * 6. Persists into `social_posts_raw`, `social_leads`, and `lead_reply_drafts` + updates `last_polled_at`
+ * 4. Applies Stage-1 Thai Seller Spam, Vehicle Parts/Repair Disambiguation & Positive Buyer-Intent filter
+ * 5. Calls Gemini 2.5 Flash (`GEMINI_API_KEY`) to calibrate buying intent (สูงมาก / สูง / กลาง) & draft 3 Thai reply tones
+ * 6. Discards low-intent posts (< 55) and persists qualified leads into `social_posts_raw`, `social_leads`, and `lead_reply_drafts`
  */
 export async function scanCampaignNow(params: {
   workspaceId: string;
@@ -413,7 +473,6 @@ export async function scanCampaignNow(params: {
     scansRemaining = quota.scansRemaining;
   }
 
-  // 1. Collect candidate posts (either injected for deterministic tests or live OpenSERP + Crawlee)
   const enginesUsed: string[] = [];
   let crawleeStatus: CampaignScanReport["crawleeStatus"] = "not_configured";
   let crawleeNote: string | undefined;
@@ -424,7 +483,11 @@ export async function scanCampaignNow(params: {
     rawCollected.push(...params.injectedPosts);
   } else {
     enginesUsed.push("openserp");
-    const openSerpPosts = await discoverPostsViaOpenSerp(campaign.keywords);
+    const openSerpPosts = await discoverFacebookPostsViaOpenSerp({
+      keywords: campaign.keywords,
+      productName: campaign.productName,
+      category: campaign.category,
+    });
     rawCollected.push(...openSerpPosts);
 
     if (campaign.targetGroupUrls.length > 0) {
@@ -440,7 +503,7 @@ export async function scanCampaignNow(params: {
       } else {
         crawleeStatus = "skipped_missing_fb_session";
         crawleeNote =
-          "ใช้ OpenSERP กวาดโพสต์สาธารณะแล้ว (หากต้องการให้ Crawlee ล็อกอินเข้าไปเลื่อนกลุ่มปิด ให้วางไฟล์ fb-session.json ไว้ที่โฟลเดอร์โปรเจกต์)";
+          "ใช้ OpenSERP กวาดโพสต์กลุ่ม Facebook สาธารณะแล้ว (หากต้องการให้ Crawlee ล็อกอินเจาะกลุ่มปิด ให้วางไฟล์ fb-session.json ไว้ที่โฟลเดอร์โปรเจกต์)";
       }
     }
   }
@@ -465,7 +528,7 @@ export async function scanCampaignNow(params: {
   const uniqueBatch = Array.from(uniqueBatchMap.values());
   const fetchedCount = uniqueBatch.length;
 
-  // 2. Check existing `external_post_hash` rows in `social_leads` for this campaign BEFORE AI scoring
+  // Check existing `external_post_hash` rows in `social_leads` for this campaign BEFORE AI scoring
   const batchHashes = uniqueBatch.map((p) => p.externalPostHash);
   const existingLeadHashes = new Set<string>();
 
@@ -498,6 +561,8 @@ export async function scanCampaignNow(params: {
     }
 
     const stage1 = passesStageOneFilter(candidate.contentText, {
+      productName: campaign.productName,
+      category: campaign.category,
       keywords: campaign.keywords,
       negativeKeywords: campaign.negativeKeywords,
     });
@@ -510,7 +575,6 @@ export async function scanCampaignNow(params: {
     stage1Qualified.push(candidate);
   }
 
-  // Cap at 8 new AI-scored leads per scan cycle for responsive HTTP UX
   const toScore = stage1Qualified.slice(0, 8);
   const aiEngine: CampaignScanReport["aiEngine"] = isGeminiConfigured()
     ? "gemini-2.5-flash"
@@ -519,19 +583,6 @@ export async function scanCampaignNow(params: {
   const savedLeads: SavedLeadPreview[] = [];
 
   for (const item of toScore) {
-    // Upsert raw post into global deduplicated `social_posts_raw`
-    await db
-      .insert(socialPostsRaw)
-      .values({
-        externalPostHash: item.externalPostHash,
-        platform: item.platform,
-        postUrl: item.postUrl,
-        authorName: item.authorName ?? null,
-        groupOrSourceName: item.groupOrSourceName ?? null,
-        contentText: item.contentText,
-      })
-      .onConflictDoNothing();
-
     // Stage 2: Score buyer intent & draft 3 Thai tones via Gemini 2.5 Flash
     const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
       productName: campaign.productName,
@@ -545,7 +596,26 @@ export async function scanCampaignNow(params: {
       contactCtaText: campaign.contactCtaText,
     });
 
-    // Insert lead into `social_leads` (protected by unique index `campaign_id + external_post_hash`)
+    // Strictly discard low-intent / non-buyer posts (< 55)
+    if (scored.intentScore < MIN_QUALIFIED_BUYER_SCORE) {
+      filteredNoiseCount++;
+      continue;
+    }
+
+    const tierMeta = getBuyerIntentTier(scored.intentScore);
+
+    await db
+      .insert(socialPostsRaw)
+      .values({
+        externalPostHash: item.externalPostHash,
+        platform: item.platform,
+        postUrl: item.postUrl,
+        authorName: item.authorName ?? null,
+        groupOrSourceName: item.groupOrSourceName ?? null,
+        contentText: item.contentText,
+      })
+      .onConflictDoNothing();
+
     const [insertedLead] = await db
       .insert(socialLeads)
       .values({
@@ -565,7 +635,6 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
-    // Persist all 3 reply tones into `lead_reply_drafts`
     await db.insert(leadReplyDrafts).values([
       {
         leadId: insertedLead.id,
@@ -592,6 +661,8 @@ export async function scanCampaignNow(params: {
       groupOrSourceName: item.groupOrSourceName ?? null,
       contentText: item.contentText,
       intentScore: scored.intentScore,
+      intentLevel: tierMeta.level,
+      intentLabelTh: tierMeta.labelTh,
       intentSummary: scored.intentSummary,
       buyerStage: scored.buyerStage,
       defaultReply: scored.drafts[campaign.defaultTone],
@@ -625,10 +696,6 @@ export async function scanCampaignNow(params: {
   };
 }
 
-/**
- * Checks all active `radar_enabled = true` campaigns across paid active workspaces
- * and automatically scans any campaign whose `poll_interval_minutes` has elapsed.
- */
 export async function runDueScheduledCampaignScans(): Promise<{
   checkedCount: number;
   scannedCampaignIds: string[];
@@ -692,10 +759,6 @@ const globalForAutoRadar = globalThis as unknown as {
   __sellscoutAutoRadarRunning?: boolean;
 };
 
-/**
- * Starts an idempotent background interval (every 60s) inside the Node.js server
- * so active campaigns with `radar_enabled = true` scan automatically on schedule.
- */
 export function ensureAutoRadarSchedulerStarted() {
   if (globalForAutoRadar.__sellscoutAutoRadarTimer) {
     return;

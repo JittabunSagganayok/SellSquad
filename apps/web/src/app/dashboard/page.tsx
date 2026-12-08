@@ -53,7 +53,7 @@ export default async function DashboardOverviewPage() {
     {
       title: "โพสต์ลูกค้าพร้อมซื้อที่พบ",
       value: `${stats.totalLeads} รายการ`,
-      sub: `พบวันนี้ +${stats.todayLeads} · โอกาสซื้อ ≥ 80% จำนวน ${stats.highIntentLeads} โพสต์`,
+      sub: `พบวันนี้ +${stats.todayLeads} · โอกาสซื้อระดับสูง-สูงมาก ${stats.highIntentLeads} โพสต์`,
       icon: Radar,
       badge: radarBadge,
     },
@@ -181,8 +181,16 @@ export default async function DashboardOverviewPage() {
                     <span className="font-bold text-slate-700">
                       {lead.platform.toUpperCase()} · {lead.campaignName}
                     </span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
-                      โอกาสซื้อ {lead.intentScore}%
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-bold ${
+                        lead.intentLabelTh === "สูงมาก"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : lead.intentLabelTh === "สูง"
+                            ? "border-sky-200 bg-sky-50 text-sky-700"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      โอกาสซื้อ: {lead.intentLabelTh}
                     </span>
                   </div>
                   <p className="font-body mt-2 line-clamp-2 text-sm text-slate-800">
