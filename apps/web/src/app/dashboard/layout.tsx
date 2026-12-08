@@ -1,4 +1,5 @@
 import {
+  DashboardMobileNav,
   DashboardSidebarAccount,
   DashboardSidebarNav,
 } from "@/components/DashboardSidebarAccount";
@@ -66,6 +67,7 @@ export default async function DashboardLayout({
           </Link>
         )}
       </header>
+      <DashboardMobileNav />
 
       {/* Left Sidebar */}
       <aside className="hidden w-72 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white p-5 lg:flex">

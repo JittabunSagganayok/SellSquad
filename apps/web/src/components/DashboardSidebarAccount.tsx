@@ -9,6 +9,7 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  Tag,
   Video,
 } from "lucide-react";
 import Link from "next/link";
@@ -30,27 +31,50 @@ export interface SidebarMemberSummary {
   image?: string | null;
 }
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "ภาพรวมทีม AI", icon: LayoutDashboard },
+const NAV_ITEMS: Array<{
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: typeof LayoutDashboard;
+  tag?: string;
+  comingSoon?: boolean;
+}> = [
+  {
+    href: "/dashboard",
+    label: "ภาพรวมระบบ",
+    shortLabel: "ภาพรวม",
+    icon: LayoutDashboard,
+  },
+  {
+    href: "/dashboard/quick-sell",
+    label: "ปล่อยของด่วน / มือสอง",
+    shortLabel: "ปล่อยของมือสอง",
+    icon: Tag,
+    tag: "รายย่อย",
+  },
   {
     href: "/dashboard/campaigns/new",
-    label: "ตั้งค่าแคมเปญสินค้า",
+    label: "แคมเปญร้านค้า / แบรนด์",
+    shortLabel: "แคมเปญร้านค้า",
     icon: FolderKanban,
   },
   {
     href: "/dashboard/leads",
     label: "ถาดลูกค้าพร้อมซื้อ (Leads)",
+    shortLabel: "ถาดลูกค้า",
     icon: Inbox,
   },
   {
     href: "/dashboard/video-studio",
     label: "สตูดิโอสร้างคลิป AI",
+    shortLabel: "สตูดิโอคลิป",
     icon: Video,
     comingSoon: true,
   },
   {
     href: "/dashboard/billing",
     label: "แพ็กเกจ & เติมเครดิต",
+    shortLabel: "แพ็กเกจ",
     icon: CreditCard,
   },
 ];
@@ -113,11 +137,47 @@ export function DashboardSidebarNav() {
               />
               {item.label}
             </span>
+            {item.tag && (
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
+                {item.tag}
+              </span>
+            )}
             {item.comingSoon && (
               <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                 เร็วๆ นี้
               </span>
             )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function DashboardMobileNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 bg-white px-4 py-2 lg:hidden">
+      {NAV_ITEMS.filter((i) => !i.comingSoon).map((item) => {
+        const Icon = item.icon;
+        const isActive =
+          item.href === "/dashboard"
+            ? pathname === "/dashboard"
+            : pathname.startsWith(item.href);
+
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              isActive
+                ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
+                : "text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {item.shortLabel}
           </Link>
         );
       })}

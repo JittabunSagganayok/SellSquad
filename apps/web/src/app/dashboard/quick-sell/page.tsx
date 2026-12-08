@@ -1,0 +1,857 @@
+"use client";
+
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Edit3,
+  ExternalLink,
+  Loader2,
+  Power,
+  RefreshCw,
+  Search,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface CampaignRecord {
+  id: string;
+  productName: string;
+  category: string;
+  uspHighlights: string;
+  icpPersona: string;
+  keywords: string[];
+  politeParticle: string;
+  contactCtaText: string | null;
+  radarEnabled: boolean;
+  pollIntervalMinutes: number;
+  lastPolledAt: string | null;
+}
+
+interface PlanLimitsInfo {
+  effectiveTier: "free_trial" | "personal" | "pro" | "agency";
+  planLabelTh: string;
+  canEnableAutoRadar: boolean;
+  maxCampaigns: number;
+  pollIntervalMinutes: number;
+  maxProductSwitches: number | null;
+  productSwitchesRemaining: number | null;
+}
+
+interface SavedLeadPreview {
+  id: string;
+  platform: string;
+  postUrl: string;
+  groupOrSourceName: string | null;
+  contentText: string;
+  intentScore: number;
+  intentSummary: string;
+  defaultReply: string;
+}
+
+interface CampaignScanReport {
+  campaignId: string;
+  productName: string;
+  fetchedCount: number;
+  duplicateSkippedCount: number;
+  filteredNoiseCount: number;
+  newLeadsSavedCount: number;
+  newLeads: SavedLeadPreview[];
+  scansRemaining: number;
+}
+
+const ITEM_TYPES = [
+  "ของมือสองทั่วไป",
+  "นาฬิกา",
+  "รถยนต์ / มอเตอร์ไซค์",
+  "กระเป๋าแบรนด์เนม",
+  "มือถือ / กล้อง",
+  "คอนโด / บ้าน",
+] as const;
+
+const UPGRADE_ERROR_CODES = new Set([
+  "UPGRADE_REQUIRED",
+  "QUOTA_EXHAUSTED",
+  "MAX_CAMPAIGNS_REACHED",
+  "PRODUCT_SWITCH_LIMIT_REACHED",
+]);
+
+/**
+ * Automatically builds high-recall buyer keywords from a plain item name
+ * so individual sellers never have to configure boolean/SEO keywords manually.
+ */
+function buildQuickSellKeywords(rawItemName: string): string[] {
+  const parts = rawItemName
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const keywords = new Set<string>();
+  for (const part of parts) {
+    keywords.add(part);
+    // Also extract distinct brand/model words (>= 3 chars, not pure year/number)
+    const tokens = part
+      .split(/\s+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 3 && !/^\d+$/.test(t));
+    if (tokens.length >= 2) {
+      keywords.add(tokens.slice(0, 2).join(" "));
+    }
+    for (const token of tokens.slice(0, 2)) {
+      if (token.length >= 4) {
+        keywords.add(token);
+      }
+    }
+  }
+
+  return Array.from(keywords).slice(0, 5);
+}
+
+function formatThaiTime(iso: string | null): string {
+  if (!iso) return "ยังไม่เคยสแกน";
+  try {
+    return new Date(iso).toLocaleString("th-TH", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "เพิ่งสแกน";
+  }
+}
+
+export default function QuickSellPage() {
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  const [items, setItems] = useState<CampaignRecord[]>([]);
+  const [planLimits, setPlanLimits] = useState<PlanLimitsInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [itemType, setItemType] = useState<string>(ITEM_TYPES[0]);
+  const [itemName, setItemName] = useState("");
+  const [itemConditionAndPrice, setItemConditionAndPrice] = useState("");
+  const [contactInfo, setContactInfo] = useState("");
+  const [politeParticle, setPoliteParticle] = useState("ครับ");
+
+  const [submittingAndScanning, setSubmittingAndScanning] = useState(false);
+  const [scanningId, setScanningId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedLeadId, setCopiedLeadId] = useState<string | null>(null);
+
+  const [scanReport, setScanReport] = useState<CampaignScanReport | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    message: string;
+    needsUpgrade: boolean;
+  } | null>(null);
+
+  const loadItems = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/campaigns", { cache: "no-store" });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        campaigns?: CampaignRecord[];
+        planLimits?: PlanLimitsInfo;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถโหลดข้อมูลรายการขายได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+      } else {
+        setItems(data.campaigns ?? []);
+        setPlanLimits(data.planLimits ?? null);
+      }
+    } catch {
+      setErrorState({
+        message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadItems();
+  }, [loadItems]);
+
+  function resetForm() {
+    setEditingId(null);
+    setItemType(ITEM_TYPES[0]);
+    setItemName("");
+    setItemConditionAndPrice("");
+    setContactInfo("");
+    setPoliteParticle("ครับ");
+    setErrorState(null);
+  }
+
+  function startSwitchOrEdit(record: CampaignRecord) {
+    setEditingId(record.id);
+    setStatusMessage(null);
+    setErrorState(null);
+
+    const matchedType = ITEM_TYPES.find((t) => record.category.includes(t));
+    setItemType(matchedType ?? ITEM_TYPES[0]);
+    setItemName(record.productName);
+    setItemConditionAndPrice(record.uspHighlights);
+    setContactInfo(record.contactCtaText ?? "");
+    setPoliteParticle(record.politeParticle || "ครับ");
+
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function runScanForCampaign(campaignId: string, labelName: string) {
+    setScanningId(campaignId);
+    try {
+      const scanRes = await fetch(`/api/campaigns/${campaignId}/scan`, {
+        method: "POST",
+      });
+      const scanData = (await scanRes.json()) as {
+        ok?: boolean;
+        report?: CampaignScanReport;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!scanRes.ok || !scanData.ok || !scanData.report) {
+        setErrorState({
+          message:
+            scanData.error ??
+            `บันทึกรายการ "${labelName}" แล้ว แต่ยังสแกนไม่ได้ในขณะนี้`,
+          needsUpgrade: UPGRADE_ERROR_CODES.has(scanData.code ?? ""),
+        });
+        return;
+      }
+
+      setScanReport(scanData.report);
+      setStatusMessage(
+        scanData.report.newLeadsSavedCount > 0
+          ? `เจอโพสต์คนกำลังมองหา "${labelName}" ใหม่ ${scanData.report.newLeadsSavedCount} รายการ! กดคัดลอกข้อความด้านล่างไปทักขายได้เลย`
+          : `สแกน "${labelName}" เรียบร้อยแล้ว (ดึงโพสต์จริง ${scanData.report.fetchedCount} รายการ · ยังไม่มีโพสต์ใหม่เพิ่มจากรอบก่อน)`,
+      );
+      await loadItems();
+    } finally {
+      setScanningId(null);
+    }
+  }
+
+  async function handleSaveAndScan(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanName = itemName.trim();
+    const cleanDetails = itemConditionAndPrice.trim();
+    if (!cleanName || !cleanDetails) return;
+
+    setSubmittingAndScanning(true);
+    setStatusMessage(null);
+    setErrorState(null);
+
+    const autoKeywords = buildQuickSellKeywords(cleanName);
+    const payload = {
+      productName: cleanName,
+      category: `ปล่อยของมือสอง · ${itemType}`,
+      uspHighlights: cleanDetails,
+      icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือขอคำแนะนำซื้อ ${cleanName}`,
+      competitors: [],
+      keywords: autoKeywords.length > 0 ? autoKeywords : [cleanName],
+      // C2C mode never blocks "มือสอง" or "ส่งต่อ" because C2C buyers actively search those words!
+      negativeKeywords: ["รับตัวแทน", "ผ่อนไปใช้ไป", "รับจำนำ"],
+      targetGroupUrls: [],
+      defaultTone: "polite_admin" as const,
+      politeParticle,
+      contactCtaText: contactInfo.trim(),
+      minAlertScore: 70,
+      ...(editingId
+        ? {}
+        : { radarEnabled: Boolean(planLimits?.canEnableAutoRadar) }),
+    };
+
+    try {
+      const endpoint = editingId
+        ? `/api/campaigns/${editingId}`
+        : "/api/campaigns";
+      const method = editingId ? "PATCH" : "POST";
+
+      const saveRes = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const saveData = (await saveRes.json()) as {
+        ok?: boolean;
+        campaign?: CampaignRecord;
+        planLimits?: PlanLimitsInfo;
+        error?: string;
+        code?: string;
+      };
+
+      if (!saveRes.ok || !saveData.ok || !saveData.campaign) {
+        setErrorState({
+          message: saveData.error ?? "ไม่สามารถบันทึกรายการสินค้าได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(saveData.code ?? ""),
+        });
+        return;
+      }
+
+      if (saveData.planLimits) {
+        setPlanLimits(saveData.planLimits);
+      }
+
+      const targetId = saveData.campaign.id;
+      const savedName = saveData.campaign.productName;
+      resetForm();
+      await loadItems();
+
+      // Immediately scan live social posts right after saving!
+      await runScanForCampaign(targetId, savedName);
+    } catch {
+      setErrorState({
+        message: "เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setSubmittingAndScanning(false);
+    }
+  }
+
+  async function handleToggleAutoBot(record: CampaignRecord) {
+    setBusyId(record.id);
+    setStatusMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch(`/api/campaigns/${record.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ radarEnabled: !record.radarEnabled }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถเปลี่ยนสถานะบอทเฝ้าอัตโนมัติได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      setStatusMessage(
+        !record.radarEnabled
+          ? `เปิดบอทช่วยส่องคนหาซื้อ "${record.productName}" อัตโนมัติทุก ${record.pollIntervalMinutes} นาทีแล้ว`
+          : `พักบอทอัตโนมัติของ "${record.productName}" ชั่วคราวแล้ว`,
+      );
+      await loadItems();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(record: CampaignRecord) {
+    const note =
+      planLimits?.effectiveTier === "personal"
+        ? "\n(การลบในตั๋ว Personal Pass จะนับเป็นการใช้สิทธิ์เปลี่ยนสินค้า 1 ครั้ง)"
+        : "";
+    if (!window.confirm(`ลบรายการ "${record.productName}" หรือไม่?${note}`)) {
+      return;
+    }
+
+    setBusyId(record.id);
+    setStatusMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch(`/api/campaigns/${record.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถลบรายการได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      if (editingId === record.id) resetForm();
+      setStatusMessage(`ลบรายการ "${record.productName}" เรียบร้อยแล้ว`);
+      await loadItems();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function handleCopyReply(leadId: string, text: string) {
+    void navigator.clipboard.writeText(text);
+    setCopiedLeadId(leadId);
+    setTimeout(() => setCopiedLeadId(null), 2000);
+  }
+
+  const quotaFullForNew =
+    !editingId && planLimits !== null && items.length >= planLimits.maxCampaigns;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      {/* Header tailored 100% for individual / C2C secondhand sellers */}
+      <div>
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+          <Tag className="h-3.5 w-3.5" />
+          โหมดคนขายรายย่อย · ปล่อยของมือสองไว
+        </div>
+        <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
+          ปล่อยของด่วน — หาคนพร้อมซื้อทันที
+        </h1>
+        <p className="font-body mt-1 text-sm text-slate-500">
+          ไม่ต้องตั้งค่าการตลาดซับซ้อน แค่บอกชื่อของที่จะขายและราคา/สภาพ ระบบจะส่องหาคนที่กำลังโพสต์ &ldquo;ตามหา / ตั้งรับ&rdquo; บนโซเชียลพร้อมร่างข้อความทักขายให้ทันที
+        </p>
+      </div>
+
+      {/* Compact Quota Bar */}
+      {planLimits && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-teal-800">
+              {planLimits.planLabelTh}
+            </span>
+            <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+              ของที่ตั้งขายอยู่: {items.length} / {planLimits.maxCampaigns} ชิ้น
+            </span>
+            {planLimits.effectiveTier === "personal" &&
+              planLimits.maxProductSwitches !== null && (
+                <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
+                  เปลี่ยนชิ้นใหม่ได้อีก {planLimits.productSwitchesRemaining} /{" "}
+                  {planLimits.maxProductSwitches} ครั้ง
+                </span>
+              )}
+          </div>
+
+          {!planLimits.canEnableAutoRadar && (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex items-center gap-1 font-bold text-teal-700 hover:text-teal-800"
+            >
+              ซื้อตั๋ว 30 วัน (฿199) ให้บอทเฝ้า 24 ชม.
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {errorState && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span className="font-medium">{errorState.message}</span>
+          </div>
+          {errorState.needsUpgrade && (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+            >
+              ปลดล็อกตั๋ว ฿199
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      )}
+
+      {statusMessage && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          {statusMessage}
+        </div>
+      )}
+
+      {/* Active Item(s) Currently Monitored */}
+      {!loading && items.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold text-slate-800">
+            ของที่คุณกำลังปล่อยขาย ({items.length})
+          </h2>
+
+          <div className="grid gap-3">
+            {items.map((item) => {
+              const isScanning = scanningId === item.id;
+              const isBusy =
+                busyId === item.id ||
+                scanningId !== null ||
+                submittingAndScanning;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border bg-white p-5 shadow-2xs transition ${
+                    editingId === item.id
+                      ? "border-teal-500 ring-2 ring-teal-100"
+                      : "border-slate-200/90"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {item.productName}
+                        </h3>
+                        {item.radarEnabled ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            บอทเฝ้าอัตโนมัติทุก {item.pollIntervalMinutes} นาที
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                            โหมดกดสแกนเอง
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-body text-xs text-slate-600">
+                        {item.uspHighlights}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        สแกนล่าสุด: {formatThaiTime(item.lastPolledAt)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void runScanForCampaign(item.id, item.productName)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-teal-700 disabled:opacity-60"
+                      >
+                        {isScanning ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            กำลังส่องหาคนซื้อ...
+                          </>
+                        ) : (
+                          <>
+                            <Search className="h-3.5 w-3.5" />
+                            สแกนหาคนซื้อตอนนี้
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => startSwitchOrEdit(item)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        {planLimits?.maxCampaigns === 1 ? (
+                          <>
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            แก้ไข / เปลี่ยนของชิ้นใหม่
+                          </>
+                        ) : (
+                          <>
+                            <Edit3 className="h-3.5 w-3.5" />
+                            แก้ไข
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleAutoBot(item)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                        {item.radarEnabled ? "พักบอท" : "เปิดบอท 24 ชม."}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDelete(item)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                        title="ขายออกแล้ว / ลบรายการ"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Instant Discovered Buyers & 1-Click Copy Reply right on the same page */}
+      {scanReport && (
+        <section className="space-y-3 rounded-3xl border border-teal-200 bg-teal-50/50 p-5 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                โพสต์คนกำลังมองหา &ldquo;{scanReport.productName}&rdquo;
+              </h2>
+              <p className="text-xs text-slate-600">
+                พบโพสต์ที่เกี่ยวข้อง {scanReport.fetchedCount} รายการ · คัดคนอยากซื้อใหม่{" "}
+                <strong className="text-teal-800">
+                  {scanReport.newLeadsSavedCount} รายการ
+                </strong>
+              </p>
+            </div>
+            <Link
+              href="/dashboard/leads"
+              className="text-xs font-bold text-teal-700 hover:underline"
+            >
+              ดูประวัติทั้งหมดในถาดลูกค้า →
+            </Link>
+          </div>
+
+          {scanReport.newLeads.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-600">
+              รอบนี้ยังไม่มีโพสต์ใหม่เพิ่มจากที่เคยเก็บไว้แล้ว สามารถเปิดดูโพสต์ที่จับได้ก่อนหน้าในหน้า{" "}
+              <Link
+                href="/dashboard/leads"
+                className="font-bold text-teal-700 underline"
+              >
+                ถาดลูกค้าพร้อมซื้อ
+              </Link>{" "}
+              ได้เลยครับ
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              {scanReport.newLeads.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-700">
+                      {lead.platform.toUpperCase()} ·{" "}
+                      {lead.groupOrSourceName ?? "โพสต์สาธารณะ"}
+                    </span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                      โอกาสซื้อ {lead.intentScore}%
+                    </span>
+                  </div>
+
+                  <p className="font-body text-sm leading-relaxed text-slate-900">
+                    &ldquo;{lead.contentText}&rdquo;
+                  </p>
+
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/90 p-3">
+                    <p className="text-[11px] font-bold text-slate-500">
+                      ข้อความทักขายที่ AI ร่างให้:
+                    </p>
+                    <p className="font-body mt-1 text-xs leading-relaxed text-slate-800">
+                      {lead.defaultReply}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyReply(lead.id, lead.defaultReply)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        {copiedLeadId === lead.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            คัดลอกแล้ว!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            คัดลอกข้อความทักขาย
+                          </>
+                        )}
+                      </button>
+
+                      <a
+                        href={lead.postUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                      >
+                        เปิดโพสต์ไปทักคนซื้อ
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Ultra-Simple 3-Field Quick-Sell Form */}
+      <form
+        ref={formRef}
+        onSubmit={(e) => void handleSaveAndScan(e)}
+        className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs md:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {editingId
+                ? "แก้ไขรายละเอียด / เปลี่ยนของชิ้นที่จะขาย"
+                : "ลงข้อมูลของที่จะปล่อย (แค่ 3 ช่อง)"}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {quotaFullForNew
+                ? `คุณตั้งขายครบ ${planLimits?.maxCampaigns} ชิ้นตามสิทธิ์ปัจจุบันแล้ว กดปุ่ม "แก้ไข / เปลี่ยนของชิ้นใหม่" ด้านบนเพื่อสลับของที่จะขายได้เลย`
+                : "ระบบจะสร้างคำค้นหาคนตั้งรับซื้อให้อัตโนมัติ ไม่ต้องตั้งค่าเอง"}
+            </p>
+          </div>
+
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+            >
+              <X className="h-3.5 w-3.5" />
+              ยกเลิก
+            </button>
+          )}
+        </div>
+
+        {/* Optional Quick Category Chips */}
+        <div>
+          <span className="block text-xs font-semibold text-slate-500">
+            หมวดสิ่งของ (เลือกแตะ 1 อัน):
+          </span>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {ITEM_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setItemType(type)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  itemType === type
+                    ? "bg-teal-600 text-white shadow-2xs"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Field 1 */}
+        <div>
+          <label className="block text-sm font-bold text-slate-800">
+            1. ของที่อยากขายคืออะไร? (ยี่ห้อ / รุ่น) *
+          </label>
+          <input
+            required
+            disabled={quotaFullForNew}
+            placeholder="เช่น Rolex Submariner, Honda Civic FE, กระเป๋า Celine Ava, iPhone 16 Pro"
+            value={itemName}
+            onChange={(e) => setItemName(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
+          />
+        </div>
+
+        {/* Field 2 */}
+        <div>
+          <label className="block text-sm font-bold text-slate-800">
+            2. สภาพของ ราคา และจุดเด่นสั้นๆ *
+          </label>
+          <textarea
+            required
+            rows={2}
+            disabled={quotaFullForNew}
+            placeholder="เช่น สภาพสวย 98% อุปกรณ์ครบ นัดรับได้ใน กทม. ปล่อยต่อ 38,500 บาท ต่อรองได้นิดหน่อย"
+            value={itemConditionAndPrice}
+            onChange={(e) => setItemConditionAndPrice(e.target.value)}
+            className="font-body mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
+          />
+        </div>
+
+        {/* Field 3 */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label className="block text-sm font-bold text-slate-800">
+              3. ช่องทางให้คนซื้อติดต่อกลับ (เว้นว่างได้)
+            </label>
+            <input
+              disabled={quotaFullForNew}
+              placeholder="เช่น ทักแชทเฟซได้เลย หรือ LINE ID: myline"
+              value={contactInfo}
+              onChange={(e) => setContactInfo(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-slate-800">
+              คำลงท้ายข้อความ
+            </label>
+            <select
+              disabled={quotaFullForNew}
+              value={politeParticle}
+              onChange={(e) => setPoliteParticle(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
+            >
+              <option value="ครับ">ครับ</option>
+              <option value="ค่ะ">ค่ะ</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+          <p className="text-xs text-slate-500">
+            เป็นร้านค้าที่มีหลายสินค้าหรืออยากเจาะลึกกลุ่ม FB?{" "}
+            <Link
+              href="/dashboard/campaigns/new"
+              className="font-bold text-sky-600 hover:underline"
+            >
+              ใช้หน้าแคมเปญร้านค้า →
+            </Link>
+          </p>
+
+          <button
+            type="submit"
+            disabled={submittingAndScanning || quotaFullForNew}
+            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-teal-600/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submittingAndScanning ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                กำลังบันทึกและส่องหาคนซื้อ...
+              </>
+            ) : (
+              <>
+                <Search className="h-4 w-4" />
+                {editingId
+                  ? "บันทึกการแก้ไขและสแกนหาคนซื้อทันที"
+                  : "บันทึกและสแกนหาคนซื้อทันที"}
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

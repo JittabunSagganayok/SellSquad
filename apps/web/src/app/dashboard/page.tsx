@@ -6,6 +6,7 @@ import {
   Plus,
   Radar,
   Sparkles,
+  Tag,
   Video,
 } from "lucide-react";
 import Link from "next/link";
@@ -98,67 +99,62 @@ export default function DashboardOverviewPage() {
         })}
       </div>
 
-      {/* Quick Action Cards for the 3 Squad Roles */}
+      {/* Quick Action Cards: Individual Quick-Sell vs Shop Campaign vs Lead Inbox */}
       <div className="grid gap-6 lg:grid-cols-3">
+        <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-b from-teal-50/40 to-white p-6 shadow-xs">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
+            <Tag className="h-4 w-4" />
+            สำหรับรายย่อย · คนปล่อยของมือสอง
+          </div>
+          <h2 className="mt-2 text-lg font-bold text-slate-900">
+            ปล่อยของด่วน (กรอกแค่ 3 ช่อง)
+          </h2>
+          <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
+            ขายนาฬิกา รถบ้าน กระเป๋า มือถือ หรือคอนโด ไม่ต้องตั้งค่าการตลาดซับซ้อน พิมพ์ชื่อของแล้วสแกนหาคนตั้งรับซื้อได้ทันที
+          </p>
+          <Link
+            href="/dashboard/quick-sell"
+            className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 hover:text-teal-800"
+          >
+            ไปหน้าปล่อยของด่วน <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
             <Sparkles className="h-4 w-4" />
-            ขั้นตอนที่ 1 · สอนทีม AI ให้รู้จักสินค้า
+            สำหรับร้านค้า · แบรนด์ &amp; คลินิก
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ตั้งค่า ICP, จุดขาย และคู่แข่ง
+            ตั้งค่าแคมเปญร้านค้าแบบละเอียด
           </h2>
-          <p className="font-body mt-1.5 text-sm text-slate-500 leading-relaxed">
-            กรอกรายละเอียดสินค้า คำค้นหา และคำต้องห้ามทีละช่องเพื่อให้ AI คัดเฉพาะลูกค้าตัวจริงแม่นยำสูงสุด
+          <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
+            กำหนดกลุ่มเป้าหมาย จุดขาย คู่แข่ง คำต้องห้าม และลิงก์เจาะลึกกลุ่ม Facebook สำหรับดูแลหลายสินค้าพร้อมกัน
           </p>
           <Link
             href="/dashboard/campaigns/new"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 hover:text-sky-700"
           >
-            ไปหน้าตั้งค่าแคมเปญ <ArrowRight className="h-4 w-4" />
+            ไปหน้าแคมเปญร้านค้า <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
             <BellRing className="h-4 w-4" />
-            ขั้นตอนที่ 2 · เปิดถาดลูกค้าพร้อมซื้อ
+            รวมโพสต์คนอยากซื้อทั้งหมด
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ตรวจโพสต์ใหม่ & กดป้ายยา 1 คลิก
+            เปิดถาดลูกค้า &amp; คัดลอกคำตอบ
           </h2>
-          <p className="font-body mt-1.5 text-sm text-slate-500 leading-relaxed">
-            ดูโพสต์ที่เรดาร์จับได้ เลือกโทนคำตอบภาษาไทย (ผู้ใช้จริง / กูรู / แอดมิน) แล้วเปิดโพสต์ไปวางตอบทันที
+          <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
+            ดูโพสต์ที่เรดาร์จับได้ทั้งหมด เลือกโทนคำตอบภาษาไทย (ผู้ใช้จริง / กูรู / แอดมิน) แล้วเปิดลิงก์โพสต์ไปตอบลูกค้าทันที
           </p>
           <Link
             href="/dashboard/leads"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-600 hover:text-emerald-700"
           >
             เปิดถาดลูกค้า (Lead Inbox) <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600">
-              <Video className="h-4 w-4" />
-              ขั้นตอนที่ 3 · ปั้นคลิปรีวิวสินค้า AI
-            </div>
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
-              เร็วๆ นี้ (Coming Soon)
-            </span>
-          </div>
-          <h2 className="mt-2 text-lg font-bold text-slate-900">
-            สร้างคลิปขายของแนว Arcads
-          </h2>
-          <p className="font-body mt-1.5 text-sm text-slate-500 leading-relaxed">
-            ทดลองให้ AI ร่างสคริปต์รีวิวสินค้าภาษาไทยได้แล้ววันนี้ ส่วนระบบเรนเดอร์วิดีโอ MP4 กำลังจะเปิดใช้งานเร็วๆ นี้
-          </p>
-          <Link
-            href="/dashboard/video-studio"
-            className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 hover:text-indigo-700"
-          >
-            ดูตัวอย่างสตูดิโอ (เร็วๆ นี้) <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
