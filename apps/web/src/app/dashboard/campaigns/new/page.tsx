@@ -558,6 +558,20 @@ export default function CampaignManagementPage() {
         </div>
       )}
 
+      {scanningCampaignId !== null && (
+        <div className="flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3.5 text-sm text-sky-900 shadow-2xs">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-sky-600" />
+          <div>
+            <p className="font-bold">
+              กำลังสแกนหากลุ่ม Facebook และคัดกรองโพสต์ลูกค้าพร้อมซื้อ...
+            </p>
+            <p className="text-xs text-sky-700">
+              กรุณารอสักครู่ (ประมาณ 5–10 วินาที) อย่าเพิ่งปิดหน้านี้ครับ
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Live Scan Results Panel */}
       {latestScanReport && (
         <div className="space-y-4 rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
@@ -660,7 +674,8 @@ export default function CampaignManagementPage() {
         </div>
 
         {loadingList ? (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center text-sm text-slate-500">
+          <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-6 text-sm font-medium text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
             กำลังโหลดรายการแคมเปญ...
           </div>
         ) : campaigns.length === 0 ? (
@@ -762,7 +777,11 @@ export default function CampaignManagementPage() {
                             : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                         }`}
                       >
-                        <Power className="h-3.5 w-3.5" />
+                        {busyCampaignId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Power className="h-3.5 w-3.5" />
+                        )}
                         {item.radarEnabled ? "พักบอท 24 ชม." : "เปิดบอท 24 ชม."}
                       </button>
 
@@ -782,7 +801,11 @@ export default function CampaignManagementPage() {
                         onClick={() => void handleDeleteCampaign(item)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {busyCampaignId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                         ลบ
                       </button>
                     </div>
@@ -1075,7 +1098,11 @@ export default function CampaignManagementPage() {
               disabled={submitting || reachedMaxCampaigns}
               className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Save className="h-4 w-4" />
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
               {submitting
                 ? "กำลังบันทึก..."
                 : editingId

@@ -508,6 +508,27 @@ export default function QuickSellPage() {
         </div>
       )}
 
+      {(submittingAndScanning || scanningId !== null) && (
+        <div className="flex items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50/90 px-4 py-3.5 text-sm text-teal-900 shadow-2xs">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-teal-600" />
+          <div>
+            <p className="font-bold">
+              กำลังสแกนหากลุ่ม Facebook และคัดกรองโพสต์คนอยากซื้อ...
+            </p>
+            <p className="text-xs text-teal-700">
+              กรุณารอสักครู่ (ประมาณ 5–10 วินาที) อย่าเพิ่งปิดหน้านี้ครับ
+            </p>
+          </div>
+        </div>
+      )}
+
+      {loading && (
+        <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-6 text-sm font-medium text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+          กำลังโหลดรายการของที่ตั้งขาย...
+        </div>
+      )}
+
       {/* Active Item(s) Currently Monitored */}
       {!loading && items.length > 0 && (
         <section className="space-y-3">
@@ -604,7 +625,11 @@ export default function QuickSellPage() {
                         onClick={() => void handleToggleAutoBot(item)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
-                        <Power className="h-3.5 w-3.5" />
+                        {busyId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Power className="h-3.5 w-3.5" />
+                        )}
                         {item.radarEnabled ? "พักบอท" : "เปิดบอท 24 ชม."}
                       </button>
 
@@ -615,7 +640,11 @@ export default function QuickSellPage() {
                         className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                         title="ขายออกแล้ว / ลบรายการ"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {busyId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </div>
                   </div>

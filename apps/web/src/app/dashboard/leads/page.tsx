@@ -441,6 +441,20 @@ export default function LeadInboxPage() {
         </div>
       )}
 
+      {scanning && (
+        <div className="flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3.5 text-sm text-sky-900 shadow-2xs">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-sky-600" />
+          <div>
+            <p className="font-bold">
+              กำลังสแกนหาโพสต์คนอยากซื้อใหม่จาก Facebook...
+            </p>
+            <p className="text-xs text-sky-700">
+              กรุณารอสักครู่ (ประมาณ 5–10 วินาที) ระบบกำลังคัดกรองโพสต์ให้ครับ
+            </p>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500">
           <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-sky-600" />
@@ -618,7 +632,11 @@ export default function LeadInboxPage() {
                           }
                           className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {isUpdating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
                           ทำเครื่องหมายว่าตอบแล้ว
                         </button>
                       ) : (
@@ -630,7 +648,11 @@ export default function LeadInboxPage() {
                           }
                           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          {isUpdating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
                           ยกเลิกสถานะตอบแล้ว
                         </button>
                       )}
@@ -644,7 +666,11 @@ export default function LeadInboxPage() {
                           }
                           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-50"
                         >
-                          <EyeOff className="h-3.5 w-3.5" />
+                          {isUpdating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
                           ข้ามโพสต์นี้
                         </button>
                       ) : (
@@ -654,7 +680,11 @@ export default function LeadInboxPage() {
                           onClick={() => void patchLeadStatus(lead.id, "new")}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          {isUpdating ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
                           นำกลับเข้าถาดใหม่
                         </button>
                       )}

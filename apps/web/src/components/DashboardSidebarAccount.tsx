@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Inbox,
   LayoutDashboard,
+  Loader2,
   LogIn,
   LogOut,
   ShieldCheck,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface SidebarWorkspaceSummary {
   id: string;
@@ -109,6 +110,11 @@ function getPlanLabel(tier: string | undefined): {
 
 export function DashboardSidebarNav() {
   const pathname = usePathname();
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNavigatingHref(null);
+  }, [pathname]);
 
   return (
     <nav className="mt-8 space-y-1">
@@ -118,11 +124,15 @@ export function DashboardSidebarNav() {
           item.href === "/dashboard"
             ? pathname === "/dashboard"
             : pathname.startsWith(item.href);
+        const isNavigating = navigatingHref === item.href && !isActive;
 
         return (
           <Link
             key={item.href}
             href={item.href}
+            onClick={() => {
+              if (!isActive) setNavigatingHref(item.href);
+            }}
             className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
               isActive
                 ? "bg-sky-50 font-semibold text-sky-700"
@@ -130,11 +140,15 @@ export function DashboardSidebarNav() {
             }`}
           >
             <span className="flex items-center gap-3">
-              <Icon
-                className={`h-4 w-4 ${
-                  isActive ? "text-sky-600" : "text-slate-400"
-                }`}
-              />
+              {isNavigating ? (
+                <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
+              ) : (
+                <Icon
+                  className={`h-4 w-4 ${
+                    isActive ? "text-sky-600" : "text-slate-400"
+                  }`}
+                />
+              )}
               {item.label}
             </span>
             {item.tag && (
@@ -156,6 +170,11 @@ export function DashboardSidebarNav() {
 
 export function DashboardMobileNav() {
   const pathname = usePathname();
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNavigatingHref(null);
+  }, [pathname]);
 
   return (
     <nav className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 bg-white px-4 py-2 lg:hidden">
@@ -165,18 +184,26 @@ export function DashboardMobileNav() {
           item.href === "/dashboard"
             ? pathname === "/dashboard"
             : pathname.startsWith(item.href);
+        const isNavigating = navigatingHref === item.href && !isActive;
 
         return (
           <Link
             key={item.href}
             href={item.href}
+            onClick={() => {
+              if (!isActive) setNavigatingHref(item.href);
+            }}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
               isActive
                 ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <Icon className="h-3.5 w-3.5" />
+            {isNavigating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
+            ) : (
+              <Icon className="h-3.5 w-3.5" />
+            )}
             {item.shortLabel}
           </Link>
         );
@@ -311,7 +338,11 @@ export function DashboardSidebarAccount({
             onClick={handleSignOut}
             className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50/60 hover:text-rose-700 disabled:opacity-60"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            {signingOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" />
+            )}
             {signingOut ? "กำลังออกจากระบบ..." : "ออกจากระบบ"}
           </button>
         </div>
