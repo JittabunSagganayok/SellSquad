@@ -108,6 +108,7 @@ export const CreateCampaignInputSchema = z.object({
   politeParticle: z.string().trim().min(1).max(24).default("ค่ะ"),
   contactCtaText: z.string().trim().max(500).optional().nullable(),
   minAlertScore: z.number().int().min(10).max(100).default(75),
+  maxPostAgeDays: z.number().int().min(1).max(3650).default(30),
   radarEnabled: z.boolean().optional(),
 });
 
@@ -321,6 +322,7 @@ export async function createCampaignForWorkspace(
         politeParticle: parsed.politeParticle,
         contactCtaText: parsed.contactCtaText?.trim() || null,
         minAlertScore: parsed.minAlertScore,
+        maxPostAgeDays: parsed.maxPostAgeDays,
         radarEnabled: wantedRadar,
         pollIntervalMinutes: limits.pollIntervalMinutes,
       })
@@ -506,6 +508,9 @@ export async function updateCampaignForWorkspace(
           : {}),
         ...(patch.minAlertScore !== undefined
           ? { minAlertScore: patch.minAlertScore }
+          : {}),
+        ...(patch.maxPostAgeDays !== undefined
+          ? { maxPostAgeDays: patch.maxPostAgeDays }
           : {}),
         radarEnabled: nextRadarEnabled,
         pollIntervalMinutes: limits.pollIntervalMinutes,

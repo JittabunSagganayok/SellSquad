@@ -18,8 +18,13 @@ async function main() {
       `ALTER TABLE "social_leads" ADD COLUMN IF NOT EXISTS "product_name_snapshot" varchar(160);`,
     ),
   );
+  await db.execute(
+    sql.raw(
+      `ALTER TABLE "campaigns" ADD COLUMN IF NOT EXISTS "max_post_age_days" integer NOT NULL DEFAULT 30;`,
+    ),
+  );
 
-  console.log("✅ Neon PostgreSQL schema synced (campaign_switches_used & product_name_snapshot ready).");
+  console.log("✅ Neon PostgreSQL schema synced (campaign_switches_used, product_name_snapshot & max_post_age_days ready).");
   process.exit(0);
 }
 

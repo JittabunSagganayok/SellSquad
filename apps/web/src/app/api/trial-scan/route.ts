@@ -14,6 +14,7 @@ import {
   buildFacebookBuyerQueries,
   canonicalizeSocialPostUrl,
   isFacebookPostPermalink,
+  isPostWithinMaxAgeDays,
   MIN_QUALIFIED_BUYER_SCORE,
 } from "@/lib/campaign-scanner";
 import {
@@ -282,6 +283,9 @@ export async function POST(request: Request) {
     .filter((t) => t.length >= 2);
 
   const liveFiltered = rawFbPosts.filter((p) => {
+    if (!isPostWithinMaxAgeDays(p.contentText, 30).withinRange) {
+      return false;
+    }
     const check = passesStageOneFilter(p.contentText, {
       productName: cleanQuery,
       keywords: primaryTokens.length > 0 ? primaryTokens : [cleanQuery],

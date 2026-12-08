@@ -74,6 +74,7 @@ export interface CampaignScanReport {
   productName: string;
   trigger: "manual" | "auto_schedule";
   polledAt: string;
+  maxPostAgeDays: number;
   aiEngine: "gemini-2.5-flash" | "thai_smart_fallback";
   enginesUsed: string[];
   crawleeStatus: "used" | "not_configured" | "skipped_missing_fb_session";
@@ -81,9 +82,171 @@ export interface CampaignScanReport {
   fetchedCount: number;
   duplicateSkippedCount: number;
   filteredNoiseCount: number;
+  filteredOldCount: number;
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
   scansRemaining: number;
+}
+
+const ENG_MONTHS: Record<string, number> = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+};
+
+const THAI_MONTHS: Record<string, number> = {
+  "ม.ค.": 0,
+  "มกราคม": 0,
+  "ก.พ.": 1,
+  "กุมภาพันธ์": 1,
+  "มี.ค.": 2,
+  "มีนาคม": 2,
+  "เม.ย.": 3,
+  "เมษายน": 3,
+  "พ.ค.": 4,
+  "พฤษภาคม": 4,
+  "มิ.ย.": 5,
+  "มิถุนายน": 5,
+  "ก.ค.": 6,
+  "กรกฎาคม": 6,
+  "ส.ค.": 7,
+  "สิงหาคม": 7,
+  "ก.ย.": 8,
+  "กันยายน": 8,
+  "ต.ค.": 9,
+  "ตุลาคม": 9,
+  "พ.ย.": 10,
+  "พฤศจิกายน": 10,
+  "ธ.ค.": 11,
+  "ธันวาคม": 11,
+};
+
+/**
+ * Extracts a post timestamp from OpenSERP/DuckDuckGo/Facebook snippet prefixes
+ * (e.g., "3 days ago", "Nov 7, 2026", "4y", "22 ก.ค. 66", "5 เดือนที่ผ่านมา").
+ * Returns `null` when no explicit date is present in the snippet.
+ */
+export function extractPostDateFromText(
+  text: string,
+  now: Date = new Date(),
+): Date | null {
+  const sample = text.slice(0, 260);
+
+  // 1. Relative English units ("3 days ago", "2 weeks ago", "1 month ago", "4y", "5h")
+  const relEn = sample.match(
+    /\b(\d+)\s*(min(?:ute)?s?|hrs?|hours?|days?|weeks?|wks?|mos?|months?|yrs?|years?)\s+ago\b/i,
+  );
+  if (relEn) {
+    const val = Number(relEn[1]);
+    const unit = relEn[2]!.toLowerCase();
+    const msPerDay = 86_400_000;
+    if (unit.startsWith("min") || unit.startsWith("h")) {
+      return new Date(now.getTime() - 3_600_000);
+    }
+    if (unit.startsWith("d")) return new Date(now.getTime() - val * msPerDay);
+    if (unit.startsWith("w"))
+      return new Date(now.getTime() - val * 7 * msPerDay);
+    if (unit.startsWith("m"))
+      return new Date(now.getTime() - val * 30 * msPerDay);
+    if (unit.startsWith("y"))
+      return new Date(now.getTime() - val * 365 * msPerDay);
+  }
+
+  // Short Facebook relative token like "· 4y ·" or "· 3d ·" or "4h "
+  const shortRel = sample.match(/(?:^|[\s·])(\d+)\s*(h|d|w|y)(?=[\s·]|$)/i);
+  if (shortRel) {
+    const val = Number(shortRel[1]);
+    const unit = shortRel[2]!.toLowerCase();
+    const msPerDay = 86_400_000;
+    if (unit === "h") return new Date(now.getTime() - val * 3_600_000);
+    if (unit === "d") return new Date(now.getTime() - val * msPerDay);
+    if (unit === "w") return new Date(now.getTime() - val * 7 * msPerDay);
+    if (unit === "y") return new Date(now.getTime() - val * 365 * msPerDay);
+  }
+
+  // 2. Relative Thai units ("3 วันที่ผ่านมา", "2 สัปดาห์", "4 เดือน", "2 ปี")
+  const relTh = sample.match(
+    /(\d+)\s*(นาที|ชั่วโมง|วัน|สัปดาห์|เดือน|ปี)(?:ที่ผ่านมา)?/,
+  );
+  if (relTh) {
+    const val = Number(relTh[1]);
+    const unit = relTh[2]!;
+    const msPerDay = 86_400_000;
+    if (unit === "นาที" || unit === "ชั่วโมง") {
+      return new Date(now.getTime() - 3_600_000);
+    }
+    if (unit === "วัน") return new Date(now.getTime() - val * msPerDay);
+    if (unit === "สัปดาห์") return new Date(now.getTime() - val * 7 * msPerDay);
+    if (unit === "เดือน") return new Date(now.getTime() - val * 30 * msPerDay);
+    if (unit === "ปี") return new Date(now.getTime() - val * 365 * msPerDay);
+  }
+
+  // 3. Absolute English date ("Nov 7, 2026" or "7 Nov 2025")
+  const absEn1 = sample.match(
+    /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2}),?\s+(\d{4})\b/i,
+  );
+  if (absEn1) {
+    const monthIdx = ENG_MONTHS[absEn1[1]!.toLowerCase()];
+    const day = Number(absEn1[2]);
+    const year = Number(absEn1[3]);
+    if (monthIdx !== undefined && day >= 1 && day <= 31 && year >= 2000) {
+      return new Date(Date.UTC(year, monthIdx, day));
+    }
+  }
+
+  // 4. Absolute Thai Buddhist date ("22 ก.ค. 66" or "5 พ.ย. 2568")
+  const absTh = sample.match(
+    /(\d{1,2})\s+(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+(\d{2,4})/,
+  );
+  if (absTh) {
+    const day = Number(absTh[1]);
+    const monthIdx = THAI_MONTHS[absTh[2]!];
+    const rawYear = Number(absTh[3]);
+    const buddhistYear = rawYear < 100 ? 2500 + rawYear : rawYear;
+    const ceYear = buddhistYear > 2400 ? buddhistYear - 543 : buddhistYear;
+    if (monthIdx !== undefined && day >= 1 && day <= 31 && ceYear >= 2000) {
+      return new Date(Date.UTC(ceYear, monthIdx, day));
+    }
+  }
+
+  return null;
+}
+
+export function isPostWithinMaxAgeDays(
+  text: string,
+  maxPostAgeDays: number,
+  now: Date = new Date(),
+): { withinRange: boolean; postedAt: Date | null } {
+  const postedAt = extractPostDateFromText(text, now);
+  if (!postedAt) {
+    return { withinRange: true, postedAt: null };
+  }
+  const ageDays = (now.getTime() - postedAt.getTime()) / 86_400_000;
+  return {
+    withinRange: ageDays <= maxPostAgeDays,
+    postedAt,
+  };
 }
 
 interface OpenSerpResultItem {
@@ -548,15 +711,30 @@ export async function scanCampaignNow(params: {
     }
   }
 
+  const maxPostAgeDays = campaign.maxPostAgeDays ?? 30;
   let duplicateSkippedCount = 0;
   let filteredNoiseCount = 0;
+  let filteredOldCount = 0;
   const stage1Qualified: Array<
-    CandidateSocialPost & { externalPostHash: string; canonicalUrl: string }
+    CandidateSocialPost & {
+      externalPostHash: string;
+      canonicalUrl: string;
+      postedAt: Date | null;
+    }
   > = [];
 
   for (const candidate of uniqueBatch) {
     if (existingLeadHashes.has(candidate.externalPostHash)) {
       duplicateSkippedCount++;
+      continue;
+    }
+
+    const freshness = isPostWithinMaxAgeDays(
+      candidate.contentText,
+      maxPostAgeDays,
+    );
+    if (!freshness.withinRange) {
+      filteredOldCount++;
       continue;
     }
 
@@ -572,7 +750,7 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
-    stage1Qualified.push(candidate);
+    stage1Qualified.push({ ...candidate, postedAt: freshness.postedAt });
   }
 
   const toScore = stage1Qualified.slice(0, 8);
@@ -613,6 +791,7 @@ export async function scanCampaignNow(params: {
         authorName: item.authorName ?? null,
         groupOrSourceName: item.groupOrSourceName ?? null,
         contentText: item.contentText,
+        postedAt: item.postedAt ?? null,
       })
       .onConflictDoNothing();
 
@@ -684,6 +863,7 @@ export async function scanCampaignNow(params: {
     productName: campaign.productName,
     trigger: params.trigger,
     polledAt: polledAt.toISOString(),
+    maxPostAgeDays,
     aiEngine,
     enginesUsed,
     crawleeStatus,
@@ -691,6 +871,7 @@ export async function scanCampaignNow(params: {
     fetchedCount,
     duplicateSkippedCount,
     filteredNoiseCount,
+    filteredOldCount,
     newLeadsSavedCount: savedLeads.length,
     newLeads: savedLeads,
     scansRemaining,

@@ -4,7 +4,10 @@ import {
   passesStageOneFilter,
   scoreSocialPostAndDraftReplies,
 } from "../packages/ai/src/index.ts";
-import { isFacebookPostPermalink } from "../apps/web/src/lib/campaign-scanner.ts";
+import {
+  isFacebookPostPermalink,
+  isPostWithinMaxAgeDays,
+} from "../apps/web/src/lib/campaign-scanner.ts";
 import { normalizeThaiPhoneToE164 } from "../packages/auth/src/index.ts";
 import {
   CREDIT_TOPUP_PACKS,
@@ -313,6 +316,60 @@ async function main() {
         ).passed,
         false,
         "Expected seller price-cut listing with snippet to be blocked",
+      );
+    },
+  );
+
+  await runCase(
+    "TC-AI-11",
+    "ตัวกรองช่วงเวลาโพสต์ (Default ไม่เกิน 30 วัน) คัดโพสต์เก่าเกิน 1 เดือน / ปีเก่าออกแม่นยำ",
+    () => {
+      const refNow = new Date("2026-12-08T10:00:00Z");
+
+      // Within 30 days -> PASS
+      assert.equal(
+        isPostWithinMaxAgeDays("3 days ago ตามหา Honda Civic ค่ะ", 30, refNow)
+          .withinRange,
+        true,
+      );
+      assert.equal(
+        isPostWithinMaxAgeDays("Nov 20, 2026 ตั้งรับ Rolex Submariner", 30, refNow)
+          .withinRange,
+        true,
+      );
+      assert.equal(
+        isPostWithinMaxAgeDays("2 สัปดาห์ที่ผ่านมา หาซื้อกล้องครับ", 30, refNow)
+          .withinRange,
+        true,
+      );
+
+      // Older than 30 days -> REJECT when maxPostAgeDays = 30
+      assert.equal(
+        isPostWithinMaxAgeDays("2 months ago ตามหา Honda Civic", 30, refNow)
+          .withinRange,
+        false,
+      );
+      assert.equal(
+        isPostWithinMaxAgeDays("Oct 1, 2026 ตามหา Rolex", 30, refNow)
+          .withinRange,
+        false,
+      );
+      assert.equal(
+        isPostWithinMaxAgeDays("4y · Public ตั้งรับรถมือสอง", 30, refNow)
+          .withinRange,
+        false,
+      );
+      assert.equal(
+        isPostWithinMaxAgeDays("22 ก.ค. 66 ขอคำแนะนำรถมือสอง", 30, refNow)
+          .withinRange,
+        false,
+      );
+
+      // Passes when user expands range to 90 days for Oct 1 (~68 days ago)
+      assert.equal(
+        isPostWithinMaxAgeDays("Oct 1, 2026 ตามหา Rolex", 90, refNow)
+          .withinRange,
+        true,
       );
     },
   );

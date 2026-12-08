@@ -51,6 +51,7 @@ export const campaigns = pgTable(
     radarEnabled: boolean("radar_enabled").notNull().default(false),
     pollIntervalMinutes: integer("poll_interval_minutes").notNull().default(60),
     minAlertScore: smallint("min_alert_score").notNull().default(75),
+    maxPostAgeDays: integer("max_post_age_days").notNull().default(30),
     lastPolledAt: timestamp("last_polled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

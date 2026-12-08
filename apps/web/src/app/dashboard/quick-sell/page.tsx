@@ -30,6 +30,7 @@ interface CampaignRecord {
   contactCtaText: string | null;
   radarEnabled: boolean;
   pollIntervalMinutes: number;
+  maxPostAgeDays?: number;
   lastPolledAt: string | null;
 }
 
@@ -164,6 +165,7 @@ export default function QuickSellPage() {
   const [itemConditionAndPrice, setItemConditionAndPrice] = useState("");
   const [contactInfo, setContactInfo] = useState("");
   const [politeParticle, setPoliteParticle] = useState("ครับ");
+  const [maxPostAgeDays, setMaxPostAgeDays] = useState<number>(30);
 
   const [submittingAndScanning, setSubmittingAndScanning] = useState(false);
   const [scanningId, setScanningId] = useState<string | null>(null);
@@ -219,6 +221,7 @@ export default function QuickSellPage() {
     setItemConditionAndPrice("");
     setContactInfo("");
     setPoliteParticle("ครับ");
+    setMaxPostAgeDays(30);
     setErrorState(null);
   }
 
@@ -233,6 +236,7 @@ export default function QuickSellPage() {
     setItemConditionAndPrice(record.uspHighlights);
     setContactInfo(record.contactCtaText ?? "");
     setPoliteParticle(record.politeParticle || "ครับ");
+    setMaxPostAgeDays(record.maxPostAgeDays ?? 30);
 
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -298,6 +302,7 @@ export default function QuickSellPage() {
       politeParticle,
       contactCtaText: contactInfo.trim(),
       minAlertScore: 70,
+      maxPostAgeDays,
       ...(editingId
         ? {}
         : { radarEnabled: Boolean(planLimits?.canEnableAutoRadar) }),
@@ -856,8 +861,8 @@ export default function QuickSellPage() {
           />
         </div>
 
-        {/* Field 3 */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Field 3 + Post Age Range */}
+        <div className="grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="block text-sm font-bold text-slate-800">
               3. ช่องทางให้คนซื้อติดต่อกลับ (เว้นว่างได้)
@@ -883,6 +888,24 @@ export default function QuickSellPage() {
             >
               <option value="ครับ">ครับ</option>
               <option value="ค่ะ">ค่ะ</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-slate-800">
+              ช่วงเวลาของโพสต์
+            </label>
+            <select
+              disabled={quotaFullForNew}
+              value={maxPostAgeDays}
+              onChange={(e) => setMaxPostAgeDays(Number(e.target.value) || 30)}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 disabled:bg-slate-50"
+            >
+              <option value={7}>ไม่เกิน 7 วัน</option>
+              <option value={14}>ไม่เกิน 14 วัน</option>
+              <option value={30}>ไม่เกิน 1 เดือน (แนะนำ)</option>
+              <option value={90}>ไม่เกิน 3 เดือน</option>
+              <option value={3650}>ไม่จำกัดเวลา</option>
             </select>
           </div>
         </div>

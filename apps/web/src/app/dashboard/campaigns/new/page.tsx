@@ -36,6 +36,7 @@ interface CampaignRecord {
   radarEnabled: boolean;
   pollIntervalMinutes: number;
   minAlertScore: number;
+  maxPostAgeDays?: number;
   lastPolledAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -130,6 +131,7 @@ const DEFAULT_FORM = {
   politeParticle: "ค่ะ",
   contactCtaText: "",
   minAlertScore: 70,
+  maxPostAgeDays: 30,
 };
 
 const UPGRADE_ERROR_CODES = new Set([
@@ -237,6 +239,7 @@ export default function CampaignManagementPage() {
       politeParticle: item.politeParticle,
       contactCtaText: item.contactCtaText ?? "",
       minAlertScore: item.minAlertScore,
+      maxPostAgeDays: item.maxPostAgeDays ?? 30,
     });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -1030,7 +1033,7 @@ export default function CampaignManagementPage() {
           />
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-4">
           <div className="md:col-span-2">
             <label className="block text-sm font-bold text-slate-800">
               11. ช่องทางติดต่อท้ายข้อความ (เลือกใส่หรือไม่ใส่ก็ได้)
@@ -1047,7 +1050,7 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              12. ระดับโอกาสซื้อที่แจ้งเตือนเข้า LINE
+              12. แจ้งเตือนเข้า LINE
             </label>
             <select
               value={
@@ -1065,9 +1068,31 @@ export default function CampaignManagementPage() {
               }
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
             >
-              <option value={85}>เฉพาะระดับ &ldquo;สูงมาก&rdquo; (ตั้งรับ / พร้อมจบ)</option>
-              <option value={70}>ระดับ &ldquo;สูง&rdquo; ขึ้นไป (แนะนำ)</option>
-              <option value={55}>ตั้งแต่ระดับ &ldquo;กลาง&rdquo; ขึ้นไป</option>
+              <option value={85}>เฉพาะ &ldquo;สูงมาก&rdquo;</option>
+              <option value={70}>ระดับ &ldquo;สูง&rdquo; ขึ้นไป</option>
+              <option value={55}>ระดับ &ldquo;กลาง&rdquo; ขึ้นไป</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-slate-800">
+              13. ช่วงเวลาของโพสต์
+            </label>
+            <select
+              value={form.maxPostAgeDays}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  maxPostAgeDays: Number(e.target.value) || 30,
+                })
+              }
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+            >
+              <option value={7}>ไม่เกิน 7 วัน</option>
+              <option value={14}>ไม่เกิน 14 วัน</option>
+              <option value={30}>ไม่เกิน 1 เดือน (แนะนำ)</option>
+              <option value={90}>ไม่เกิน 3 เดือน</option>
+              <option value={3650}>ไม่จำกัดเวลา</option>
             </select>
           </div>
         </div>
