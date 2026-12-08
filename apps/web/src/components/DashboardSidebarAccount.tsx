@@ -32,53 +32,85 @@ export interface SidebarMemberSummary {
   image?: string | null;
 }
 
-const NAV_ITEMS: Array<{
+interface NavItemSpec {
   href: string;
   label: string;
   shortLabel: string;
   icon: typeof LayoutDashboard;
   tag?: string;
+  tagClass?: string;
   comingSoon?: boolean;
+}
+
+const NAV_SECTIONS: Array<{
+  title?: string;
+  items: NavItemSpec[];
 }> = [
   {
-    href: "/dashboard",
-    label: "ภาพรวมระบบ",
-    shortLabel: "ภาพรวม",
-    icon: LayoutDashboard,
+    items: [
+      {
+        href: "/dashboard",
+        label: "หน้าหลัก",
+        shortLabel: "หน้าหลัก",
+        icon: LayoutDashboard,
+      },
+    ],
   },
   {
-    href: "/dashboard/quick-sell",
-    label: "ลงขายเฉพาะชิ้น",
-    shortLabel: "ลงขายรายชิ้น",
-    icon: Tag,
-    tag: "บุคคลทั่วไป",
+    title: "ขั้นที่ 1 · ตั้งสินค้าที่ต้องการขาย",
+    items: [
+      {
+        href: "/dashboard/quick-sell",
+        label: "ขายสินค้าชิ้นเดียว",
+        shortLabel: "ขายชิ้นเดียว",
+        icon: Tag,
+        tag: "บุคคลทั่วไป",
+        tagClass: "border-teal-200 bg-teal-50 text-teal-700",
+      },
+      {
+        href: "/dashboard/campaigns/new",
+        label: "ตั้งค่าสำหรับร้านค้า",
+        shortLabel: "ร้านค้า / เพจ",
+        icon: FolderKanban,
+        tag: "ร้านค้า",
+        tagClass: "border-sky-200 bg-sky-50 text-sky-700",
+      },
+    ],
   },
   {
-    href: "/dashboard/campaigns/new",
-    label: "แคมเปญร้านค้า / แบรนด์",
-    shortLabel: "แคมเปญร้านค้า",
-    icon: FolderKanban,
+    title: "ขั้นที่ 2 · ดูคนอยากซื้อและทักขาย",
+    items: [
+      {
+        href: "/dashboard/leads",
+        label: "รายชื่อคนอยากซื้อ",
+        shortLabel: "คนอยากซื้อ",
+        icon: Inbox,
+      },
+      {
+        href: "/dashboard/video-studio",
+        label: "สตูดิโอคลิป AI",
+        shortLabel: "คลิป AI",
+        icon: Video,
+        comingSoon: true,
+      },
+    ],
   },
   {
-    href: "/dashboard/leads",
-    label: "ถาดลูกค้าพร้อมซื้อ (Leads)",
-    shortLabel: "ถาดลูกค้า",
-    icon: Inbox,
-  },
-  {
-    href: "/dashboard/video-studio",
-    label: "สตูดิโอสร้างคลิป AI",
-    shortLabel: "สตูดิโอคลิป",
-    icon: Video,
-    comingSoon: true,
-  },
-  {
-    href: "/dashboard/billing",
-    label: "แพ็กเกจ & เติมเครดิต",
-    shortLabel: "แพ็กเกจ",
-    icon: CreditCard,
+    title: "บัญชีและแพ็กเกจ",
+    items: [
+      {
+        href: "/dashboard/billing",
+        label: "แพ็กเกจ & การชำระเงิน",
+        shortLabel: "แพ็กเกจ",
+        icon: CreditCard,
+      },
+    ],
   },
 ];
+
+const MOBILE_NAV_ITEMS = NAV_SECTIONS.flatMap((s) => s.items).filter(
+  (i) => !i.comingSoon,
+);
 
 function getPlanLabel(tier: string | undefined): {
   badge: string;
@@ -117,53 +149,67 @@ export function DashboardSidebarNav() {
   }, [pathname]);
 
   return (
-    <nav className="mt-8 space-y-1">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive =
-          item.href === "/dashboard"
-            ? pathname === "/dashboard"
-            : pathname.startsWith(item.href);
-        const isNavigating = navigatingHref === item.href && !isActive;
+    <nav className="mt-6 space-y-5">
+      {NAV_SECTIONS.map((section, sIdx) => (
+        <div key={section.title ?? `sec-${sIdx}`} className="space-y-1">
+          {section.title && (
+            <p className="px-3.5 pb-1 text-[11px] font-bold tracking-wide text-slate-400">
+              {section.title}
+            </p>
+          )}
+          {section.items.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href);
+            const isNavigating = navigatingHref === item.href && !isActive;
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => {
-              if (!isActive) setNavigatingHref(item.href);
-            }}
-            className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-              isActive
-                ? "bg-sky-50 font-semibold text-sky-700"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              {isNavigating ? (
-                <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
-              ) : (
-                <Icon
-                  className={`h-4 w-4 ${
-                    isActive ? "text-sky-600" : "text-slate-400"
-                  }`}
-                />
-              )}
-              {item.label}
-            </span>
-            {item.tag && (
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
-                {item.tag}
-              </span>
-            )}
-            {item.comingSoon && (
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                เร็วๆ นี้
-              </span>
-            )}
-          </Link>
-        );
-      })}
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => {
+                  if (!isActive) setNavigatingHref(item.href);
+                }}
+                className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-sky-50 font-semibold text-sky-700"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                }`}
+              >
+                <span className="flex items-center gap-3 whitespace-nowrap">
+                  {isNavigating ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-600" />
+                  ) : (
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-sky-600" : "text-slate-400"
+                      }`}
+                    />
+                  )}
+                  {item.label}
+                </span>
+                {item.tag && (
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      item.tagClass ??
+                      "border-teal-200 bg-teal-50 text-teal-700"
+                    }`}
+                  >
+                    {item.tag}
+                  </span>
+                )}
+                {item.comingSoon && (
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                    เร็วๆ นี้
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
@@ -178,7 +224,7 @@ export function DashboardMobileNav() {
 
   return (
     <nav className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 bg-white px-4 py-2 lg:hidden">
-      {NAV_ITEMS.filter((i) => !i.comingSoon).map((item) => {
+      {MOBILE_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const isActive =
           item.href === "/dashboard"
