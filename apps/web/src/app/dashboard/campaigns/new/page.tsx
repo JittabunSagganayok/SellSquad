@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   ArrowUpRight,
+  BellRing,
   CheckCircle2,
   Edit3,
   ExternalLink,
@@ -122,6 +123,12 @@ interface CampaignScanReport {
   filteredNoiseCount: number;
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
+  lineAlertReport?: {
+    qualifiedCount: number;
+    sentCount: number;
+    recipientCount: number;
+    skippedReason?: string;
+  };
   scansRemaining: number;
 }
 
@@ -177,6 +184,7 @@ export default function CampaignManagementPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [testingLineAlert, setTestingLineAlert] = useState(false);
   const [busyCampaignId, setBusyCampaignId] = useState<string | null>(null);
   const [scanningCampaignId, setScanningCampaignId] = useState<string | null>(
     null,
@@ -253,6 +261,48 @@ export default function CampaignManagementPage() {
       maxPostAgeDays: item.maxPostAgeDays ?? 30,
     });
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function handleTestLineAlert() {
+    setTestingLineAlert(true);
+    setSavedMessage(null);
+    setErrorState(null);
+
+    try {
+      const res = await fetch("/api/notifications/line", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName:
+            campaigns[0]?.productName || form.productName.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorState({
+          message: data.error ?? "ไม่สามารถส่งทดสอบแจ้งเตือนเข้า LINE ได้",
+          needsUpgrade: UPGRADE_ERROR_CODES.has(data.code ?? ""),
+        });
+        return;
+      }
+
+      setSavedMessage(
+        data.message ?? "ส่งการ์ดแจ้งเตือนทดสอบเข้า LINE ของคุณเรียบร้อยแล้ว",
+      );
+    } catch {
+      setErrorState({
+        message: "เชื่อมต่อระบบแจ้งเตือน LINE ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+        needsUpgrade: false,
+      });
+    } finally {
+      setTestingLineAlert(false);
+    }
   }
 
   async function handleScanNow(item: CampaignRecord) {
@@ -543,15 +593,33 @@ export default function CampaignManagementPage() {
                 )}
             </div>
 
-            {planLimits.effectiveTier !== "agency" && (
-              <Link
-                href="/dashboard/billing"
-                className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
-              >
-                อัปเกรดขยายโควตา
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {planLimits.canLineAlert && (
+                <button
+                  type="button"
+                  disabled={testingLineAlert}
+                  onClick={() => void handleTestLineAlert()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+                >
+                  {testingLineAlert ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="h-3.5 w-3.5" />
+                  )}
+                  ทดสอบแจ้งเตือน LINE
+                </button>
+              )}
+
+              {planLimits.effectiveTier !== "agency" && (
+                <Link
+                  href="/dashboard/billing"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
+                >
+                  อัปเกรดขยายโควตา
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -618,6 +686,16 @@ export default function CampaignManagementPage() {
                 <span>
                   กรองสแปม/ไม่ตรงออก {latestScanReport.filteredNoiseCount} รายการ
                 </span>
+                {latestScanReport.lineAlertReport &&
+                  latestScanReport.lineAlertReport.sentCount > 0 && (
+                    <>
+                      <span>·</span>
+                      <strong className="text-sky-700">
+                        ส่งเข้า LINE แล้ว{" "}
+                        {latestScanReport.lineAlertReport.sentCount} รายการ
+                      </strong>
+                    </>
+                  )}
               </div>
               {latestScanReport.crawleeNote && (
                 <p className="mt-1 text-[11px] text-amber-800">

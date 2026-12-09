@@ -27,6 +27,10 @@ import {
   consumeWorkspaceSearchQuota,
   extractFacebookGroupSlug,
 } from "./campaign-service";
+import {
+  type LineNotificationResult,
+  notifyWorkspaceAboutNewLeads,
+} from "./line-notifier";
 import { isPlanPaidActive } from "./member-session";
 
 const execFileAsync = promisify(execFile);
@@ -91,6 +95,7 @@ export interface CampaignScanReport {
   filteredOldCount: number;
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
+  lineAlertReport?: LineNotificationResult;
   scansRemaining: number;
   windowSearchesRemaining: number | null;
   windowResetAt: string | null;
@@ -945,6 +950,32 @@ export async function scanCampaignNow(params: {
     })
     .where(eq(campaigns.id, campaign.id));
 
+  let lineAlertReport: LineNotificationResult | undefined;
+  if (savedLeads.length > 0 && planLimits.canLineAlert) {
+    try {
+      lineAlertReport = await notifyWorkspaceAboutNewLeads({
+        workspaceId: campaign.workspaceId,
+        minAlertScore: campaign.minAlertScore,
+        leads: savedLeads.map((l) => ({
+          leadId: l.id,
+          productName: campaign.productName,
+          platform: l.platform,
+          groupOrSourceName: l.groupOrSourceName,
+          contentText: l.contentText,
+          intentScore: l.intentScore,
+          intentSummary: l.intentSummary,
+          postUrl: l.postUrl,
+          defaultReply: l.defaultReply,
+        })),
+      });
+    } catch (err) {
+      console.warn(
+        `[SellScout LINE Alert] Notification error for campaign ${campaign.id}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
   return {
     campaignId: campaign.id,
     productName: campaign.productName,
@@ -962,6 +993,7 @@ export async function scanCampaignNow(params: {
     filteredOldCount,
     newLeadsSavedCount: savedLeads.length,
     newLeads: savedLeads,
+    lineAlertReport,
     scansRemaining,
     windowSearchesRemaining,
     windowResetAt,

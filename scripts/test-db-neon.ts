@@ -17,6 +17,7 @@ import {
   listLeadsForWorkspace,
   updateLeadStatusForWorkspace,
 } from "../apps/web/src/lib/lead-service.ts";
+import { notifyWorkspaceAboutNewLeads } from "../apps/web/src/lib/line-notifier.ts";
 import { consumeWorkspaceFreeScan } from "../apps/web/src/lib/member-session.ts";
 import {
   getMemberBySessionToken,
@@ -724,6 +725,118 @@ async function main() {
     console.log(
       "  ✅ [TC-DB-13] T2.3 บันทึกสถานะ 'ตอบแล้ว' (repliedAt) / 'ข้าม' ลง Neon จริง และคำนวณสถิติหน้า /dashboard ตรงกับ DB 100%",
     );
+
+    // TC-DB-14: T2.4 LINE OA Flex Message Alert + Feature Fence + `social_leads.line_notified_at` persistence
+    const testLineUserId = "U1234567890abcdef1234567890abcdef";
+    await db
+      .update(users)
+      .set({ lineUserId: testLineUserId })
+      .where(eq(users.id, createdUserId));
+
+    // Starter Search (`personal`) MUST NOT dispatch LINE alerts
+    await db
+      .update(workspaces)
+      .set({
+        planTier: "personal",
+        passExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .where(eq(workspaces.id, createdWorkspaceId));
+
+    const blockedLineRes = await notifyWorkspaceAboutNewLeads({
+      workspaceId: createdWorkspaceId,
+      minAlertScore: 70,
+      leads: [
+        {
+          leadId: secondLeadId,
+          productName: "เซรั่มลดรอยสิว ClearSkin",
+          platform: "facebook",
+          groupOrSourceName: "กลุ่มสกินแคร์",
+          contentText: "ตามหาเซรั่มลดรอยสิวค่ะ",
+          intentScore: 90,
+          intentSummary: "ต้องการซื้อสูงมาก",
+          postUrl: postUrl2,
+        },
+      ],
+      channelAccessToken: "test-line-token",
+    });
+    assert.equal(blockedLineRes.sentCount, 0);
+    assert.equal(blockedLineRes.skippedReason, "PLAN_NOT_ELIGIBLE");
+
+    // Upgrade back to `pro` (Pro Radar ฿590) -> must push Flex Message for leads >= minAlertScore (70) and stamp `line_notified_at`
+    await db
+      .update(workspaces)
+      .set({ planTier: "pro", passExpiresAt: null })
+      .where(eq(workspaces.id, createdWorkspaceId));
+
+    const pushedPayloads: Array<{ url: string; body: string }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      pushedPayloads.push({
+        url: String(input),
+        body: String(init?.body ?? ""),
+      });
+      return new Response(JSON.stringify({ sentMessages: [{ id: "m1" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const proLineRes = await notifyWorkspaceAboutNewLeads({
+      workspaceId: createdWorkspaceId,
+      minAlertScore: 75,
+      leads: [
+        {
+          leadId: secondLeadId,
+          productName: "เซรั่มลดรอยสิว ClearSkin",
+          platform: "facebook",
+          groupOrSourceName: "กลุ่มสกินแคร์",
+          contentText: "ตามหาเซรั่มลดรอยสิว สูตรอ่อนโยน พร้อมโอนครับ",
+          intentScore: 88,
+          intentSummary: "ผู้โพสต์ต้องการซื้อโดยตรง",
+          postUrl: postUrl2,
+          defaultReply: "สวัสดีค่ะ แนะนำตัว ClearSkin เลยค่ะ",
+        },
+        {
+          // Below minAlertScore (75) -> must be skipped
+          leadId: firstLeadId,
+          productName: "เซรั่มลดรอยสิว ClearSkin",
+          platform: "facebook",
+          groupOrSourceName: "กลุ่มสกินแคร์",
+          contentText: "ขอสอบถามเรื่องรอยสิวหน่อยครับ",
+          intentScore: 60,
+          intentSummary: "ระดับกลาง",
+          postUrl: postUrl1,
+        },
+      ],
+      channelAccessToken: "test-line-token",
+      fetchFn: mockFetch,
+    });
+
+    assert.equal(proLineRes.qualifiedCount, 1);
+    assert.equal(proLineRes.sentCount, 1);
+    assert.equal(proLineRes.recipientCount, 1);
+    assert.equal(pushedPayloads.length, 1);
+    assert.equal(
+      pushedPayloads[0]?.url,
+      "https://api.line.me/v2/bot/message/push",
+    );
+    assert.ok(pushedPayloads[0]?.body.includes(testLineUserId));
+    assert.ok(pushedPayloads[0]?.body.includes(postUrl2));
+
+    const [notifiedLeadRow] = await db
+      .select({
+        status: socialLeads.status,
+        lineNotifiedAt: socialLeads.lineNotifiedAt,
+      })
+      .from(socialLeads)
+      .where(eq(socialLeads.id, secondLeadId));
+    assert.equal(notifiedLeadRow?.status, "notified");
+    assert.ok(notifiedLeadRow?.lineNotifiedAt instanceof Date);
+
+    const statsAfterLine = await getDashboardOverviewStats(createdWorkspaceId);
+    assert.equal(statsAfterLine.lineNotifiedCount, 1);
+    console.log(
+      "  ✅ [TC-DB-14] T2.4 ส่ง LINE Flex Message ตามสิทธิ์ Pro/Agency + เกณฑ์คะแนน + บันทึก line_notified_at ลง Neon สำเร็จ",
+    );
   } finally {
     // Clean up temporary test rows (campaigns, social_leads, lead_reply_drafts cascade on workspace delete)
     if (createdWorkspaceId) {
@@ -758,7 +871,7 @@ async function main() {
   }
 
   console.log(
-    "\n📊 Summary: 13/13 Neon PostgreSQL Auth, Feature Fence, Live Radar & Lead Inbox tests passed (test rows cleaned up).\n",
+    "\n📊 Summary: 14/14 Neon PostgreSQL Auth, Feature Fence, Live Radar, Lead Inbox & LINE Alert tests passed (test rows cleaned up).\n",
   );
   process.exit(0);
 }

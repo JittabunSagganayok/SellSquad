@@ -9,6 +9,7 @@ import {
   isPostWithinMaxAgeDays,
 } from "../apps/web/src/lib/campaign-scanner.ts";
 import { extractFacebookGroupSlug } from "../apps/web/src/lib/campaign-service.ts";
+import { buildLeadAlertFlexMessage } from "../apps/web/src/lib/line-notifier.ts";
 import { normalizeThaiPhoneToE164 } from "../packages/auth/src/index.ts";
 import {
   CREDIT_TOPUP_PACKS,
@@ -546,6 +547,41 @@ async function main() {
       assert.equal(SELLSQUAD_PLANS.agency.teamSeats, 5);
       assert.equal(CREDIT_TOPUP_PACKS.pack_10.priceThb, 690);
       assert.equal(CREDIT_TOPUP_PACKS.pack_30.priceThb, 1790);
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Module 5: T2.4 LINE OA Flex Message Alert Builder (TC-LINE-01)
+  // -------------------------------------------------------------------------
+  console.log("\n📲 Module 5: LINE OA Flex Message Builder (T2.4)");
+
+  await runCase(
+    "TC-LINE-01",
+    "สร้างการ์ด LINE Flex Message พร้อมระดับโอกาสซื้อ (สูงมาก/สูง) และปุ่มเปิดโพสต์ต้นทาง",
+    () => {
+      const targetUrl =
+        "https://www.facebook.com/groups/1008190656664982/permalink/2435969947220372";
+      const flex = buildLeadAlertFlexMessage({
+        leadId: "lead-1",
+        productName: "Rolex Submariner มือสอง",
+        platform: "facebook",
+        groupOrSourceName: "Facebook กลุ่มคนรักนาฬิกา",
+        contentText: "ตามหา Rolex Submariner ปีใหม่ๆ นัดรับ กทม. พร้อมจบครับ",
+        intentScore: 92,
+        intentSummary: "ผู้โพสต์ประกาศตั้งรับซื้อโดยตรง มีความพร้อมซื้อสูงมาก",
+        postUrl: targetUrl,
+        defaultReply: "สวัสดีครับ ขออนุญาตส่งรายละเอียดให้ชมนะครับ",
+      });
+
+      assert.equal(flex.type, "flex");
+      assert.ok(flex.altText.length <= 300);
+      assert.ok(flex.altText.includes("สูงมาก"));
+      assert.equal(flex.contents.type, "bubble");
+      const headerJson = JSON.stringify(flex.contents.header);
+      assert.ok(headerJson.includes("โอกาสซื้อ: สูงมาก"));
+      const primaryAction = flex.contents.footer.contents[0]!.action;
+      assert.equal(primaryAction.type, "uri");
+      assert.equal(primaryAction.uri, targetUrl);
     },
   );
 

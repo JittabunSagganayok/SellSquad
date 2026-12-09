@@ -103,6 +103,12 @@ interface CampaignScanReport {
   filteredNoiseCount: number;
   newLeadsSavedCount: number;
   newLeads: SavedLeadPreview[];
+  lineAlertReport?: {
+    qualifiedCount: number;
+    sentCount: number;
+    recipientCount: number;
+    skippedReason?: string;
+  };
   scansRemaining: number;
   windowSearchesRemaining?: number | null;
   windowResetAt?: string | null;
@@ -793,6 +799,13 @@ export default function QuickSellPage() {
                 <strong className="text-teal-800">
                   {scanReport.newLeadsSavedCount} รายการ
                 </strong>
+                {scanReport.lineAlertReport &&
+                  scanReport.lineAlertReport.sentCount > 0 && (
+                    <span className="ml-2 font-bold text-emerald-700">
+                      · แจ้งเตือนเข้า LINE แล้ว{" "}
+                      {scanReport.lineAlertReport.sentCount} รายการ
+                    </span>
+                  )}
               </p>
             </div>
             <Link

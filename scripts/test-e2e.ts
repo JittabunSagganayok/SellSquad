@@ -233,6 +233,28 @@ async function main() {
       },
     );
 
+    await runCase(
+      "TC-LINE-02",
+      "GET /api/notifications/line กั้นผู้เยี่ยมชม (401) และคืนสถานะการเชื่อมต่อ LINE OA สำหรับสมาชิก (200)",
+      async () => {
+        const unauth = await fetch(`${BASE_URL}/api/notifications/line`);
+        assert.equal(unauth.status, 401);
+
+        const authed = await fetch(`${BASE_URL}/api/notifications/line`, {
+          headers: { Cookie: memberCookieHeader },
+        });
+        assert.equal(authed.status, 200);
+        const body = (await authed.json()) as {
+          ok?: boolean;
+          canLineAlert?: boolean;
+          lineOaAddUrl?: string;
+        };
+        assert.equal(body.ok, true);
+        assert.equal(body.canLineAlert, false);
+        assert.ok(body.lineOaAddUrl?.startsWith("https://"));
+      },
+    );
+
     // -----------------------------------------------------------------------
     // Part B: Playwright Headless Browser UI Flows (TC-UI-01 .. TC-UI-05)
     // -----------------------------------------------------------------------
