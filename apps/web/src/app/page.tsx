@@ -125,11 +125,11 @@ export default function LandingPage() {
         </h1>
 
         <p className="font-body mx-auto mt-7 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
-          ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ไม่ต้องจ้างทีมการตลาดเดือนละหลายหมื่น
-          ให้น้องนักสืบ <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
-          ช่วยส่องหาโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ร่างคำตอบป้ายยาเนียนๆ
-          <strong className="font-semibold text-slate-800"> ส่ง Inbox Auto ทักปิดการขาย 24 ชม.</strong>{" "}
-          ในเว็บเดียว
+          ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ให้น้องนักสืบ{" "}
+          <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
+          ช่วยค้นหาและเฝ้ารอโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ทันที พร้อม{" "}
+          <strong className="font-semibold text-slate-800">AI ร่างคำตอบภาษาไทย</strong>{" "}
+          ให้คุณกดคัดลอกไปปิดการขายได้ไวกว่าใครในเว็บเดียว
         </p>
 
         {/* Authentic Social Media Platform Logos Showcase */}
@@ -257,12 +257,17 @@ export default function LandingPage() {
               </ScrollReveal>
             </div>
 
-            {/* Block 3: Auto-Inbox 24/7 Sales Closer (Cloud Webhook) */}
+            {/* Block 3: Auto-Inbox 24/7 Sales Closer (Coming Soon - Sprint 3 / MVP 2) */}
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <ScrollReveal direction="left">
-                <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-700">
-                  <Send className="h-4 w-4" />
-                  พนักงานคนที่ 3 · ระบบส่ง Inbox Auto ปิดการขาย 24 ชม.
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-700">
+                    <Send className="h-4 w-4" />
+                    พนักงานคนที่ 3 · ระบบส่ง Inbox Auto ปิดการขาย 24 ชม.
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                    เร็วๆ นี้ (Coming Soon)
+                  </span>
                 </div>
                 <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
                   ลูกค้าเม้นต์สนใจปุ๊บ ส่ง Inbox Auto ทักหาและปิดการขายให้ทันที
