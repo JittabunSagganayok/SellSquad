@@ -70,7 +70,7 @@ export const SELLSQUAD_PLANS: Record<
     priceThb: 199,
     periodLabelTh: "/ 30 วัน",
     billingMode: "one_time_30d",
-    billingSubnoteTh: "สแกน QR PromptPay ครั้งเดียว · ไม่ตัดบัตรซ้ำอัตโนมัติ",
+    billingSubnoteTh: "รองรับ QR PromptPay และบัตร · ยกเลิกได้เสมอ",
     ctaLabelTh: "เริ่มใช้งาน Starter (QR PromptPay)",
     includedMonthlyCredits: 0,
     maxCampaigns: 1,
