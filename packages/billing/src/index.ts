@@ -100,7 +100,7 @@ export async function createPlanSubscriptionCheckout(params: {
             unit_amount: plan.priceThb * 100,
             product_data: {
               name: `SellScout — ${plan.nameTh} (ตั๋ว 30 วัน)`,
-              description: `${plan.taglineTh} · จ่ายครั้งเดียว ไม่ตัดบัตรซ้ำ`,
+              description: `${plan.taglineTh} · ยกเลิกได้เสมอ`,
             },
           },
         },
