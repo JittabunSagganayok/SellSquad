@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
+import { formatIntentTierLabel } from "@/lib/i18n";
 import {
   AlertCircle,
   ArrowUpDown,
@@ -65,37 +67,44 @@ interface CampaignOption {
   lastPolledAt: string | null;
 }
 
-const STATUS_TABS: Array<{ key: LeadStatusFilter; label: string }> = [
-  { key: "all", label: "ทั้งหมด" },
-  { key: "new", label: "มาใหม่" },
-  { key: "opened", label: "เปิดดูแล้ว" },
-  { key: "replied", label: "ตอบแล้ว" },
-  { key: "ignored", label: "ข้าม" },
+const STATUS_TABS: Array<{
+  key: LeadStatusFilter;
+  labelTh: string;
+  labelEn: string;
+}> = [
+  { key: "all", labelTh: "ทั้งหมด", labelEn: "All" },
+  { key: "new", labelTh: "มาใหม่", labelEn: "New" },
+  { key: "opened", labelTh: "เปิดดูแล้ว", labelEn: "Opened" },
+  { key: "replied", labelTh: "ตอบแล้ว", labelEn: "Replied" },
+  { key: "ignored", labelTh: "ข้าม", labelEn: "Skipped" },
 ];
 
-function getStatusBadge(status: LeadInboxItem["status"]): {
+function getStatusBadge(
+  status: LeadInboxItem["status"],
+  isEn: boolean,
+): {
   label: string;
   className: string;
 } {
   switch (status) {
     case "replied":
       return {
-        label: "ตอบแล้ว",
+        label: isEn ? "Replied" : "ตอบแล้ว",
         className: "border-emerald-200 bg-emerald-50 text-emerald-700",
       };
     case "opened":
       return {
-        label: "เปิดดูแล้ว",
+        label: isEn ? "Opened" : "เปิดดูแล้ว",
         className: "border-slate-200 bg-slate-100 text-slate-600",
       };
     case "ignored":
       return {
-        label: "ข้ามแล้ว",
+        label: isEn ? "Skipped" : "ข้ามแล้ว",
         className: "border-slate-200 bg-slate-50 text-slate-400",
       };
     default:
       return {
-        label: "มาใหม่",
+        label: isEn ? "New" : "มาใหม่",
         className: "border-sky-200 bg-sky-50 text-sky-700",
       };
   }
@@ -156,6 +165,8 @@ function formatThaiDateTime(iso: string): string {
 }
 
 export default function LeadInboxPage() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const [leads, setLeads] = useState<LeadInboxItem[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
   const [counts, setCounts] = useState<LeadStatusCounts>({
@@ -332,10 +343,14 @@ export default function LeadInboxPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-            ถาดลูกค้าพร้อมซื้อ (Social Lead Inbox)
+            {isEn
+              ? "Buyer Lead Inbox"
+              : "ถาดลูกค้าพร้อมซื้อ (Social Lead Inbox)"}
           </h1>
           <p className="font-body mt-1 text-sm text-slate-500">
-            รายการโพสต์จริงที่เรดาร์จับได้ เลือกโทนคำตอบที่ชอบ กดคัดลอกไปตอบลูกค้า แล้วกดบันทึกสถานะว่าตอบแล้วได้ทันที
+            {isEn
+              ? "Real buyer posts discovered in public Facebook groups. Pick a reply tone, open the post, and track your responses."
+              : "รายการโพสต์จริงที่เรดาร์จับได้ เลือกโทนคำตอบที่ชอบ กดคัดลอกไปตอบลูกค้า แล้วกดบันทึกสถานะว่าตอบแล้วได้ทันที"}
           </p>
         </div>
 
@@ -349,12 +364,12 @@ export default function LeadInboxPage() {
             {scanning ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                กำลังสแกนหาโพสต์ใหม่...
+                {isEn ? "Searching new posts..." : "กำลังสแกนหาโพสต์ใหม่..."}
               </>
             ) : (
               <>
                 <Search className="h-3.5 w-3.5" />
-                สแกนหาโพสต์ใหม่ตอนนี้
+                {isEn ? "Search New Posts Now" : "สแกนหาโพสต์ใหม่ตอนนี้"}
               </>
             )}
           </button>
@@ -380,7 +395,7 @@ export default function LeadInboxPage() {
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  <span>{isEn ? tab.labelEn : tab.labelTh}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-[10px] ${
                       active
@@ -404,7 +419,9 @@ export default function LeadInboxPage() {
                 onChange={(e) => setSelectedCampaignId(e.target.value)}
                 className="bg-transparent font-semibold text-slate-700 outline-none"
               >
-                <option value="">ทุกแคมเปญ / ทุกของที่ขาย</option>
+                <option value="">
+                  {isEn ? "All Products" : "ทุกแคมเปญ / ทุกของที่ขาย"}
+                </option>
                 {campaigns.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.productName}
@@ -420,8 +437,14 @@ export default function LeadInboxPage() {
                 onChange={(e) => setSortBy(e.target.value as LeadSortOption)}
                 className="bg-transparent font-semibold text-slate-700 outline-none"
               >
-                <option value="intent_desc">โอกาสซื้อ: สูงมาก → กลาง</option>
-                <option value="newest">เวลาที่พบล่าสุดก่อน</option>
+                <option value="intent_desc">
+                  {isEn
+                    ? "Intent: Very High → Medium"
+                    : "โอกาสซื้อ: สูงมาก → กลาง"}
+                </option>
+                <option value="newest">
+                  {isEn ? "Newest First" : "เวลาที่พบล่าสุดก่อน"}
+                </option>
               </select>
             </div>
           </div>
@@ -518,7 +541,7 @@ export default function LeadInboxPage() {
               lead.drafts.user_review ||
               lead.drafts.expert_guru;
             const hasReplyDrafts = Boolean(currentDraft);
-            const statusMeta = getStatusBadge(lead.status);
+            const statusMeta = getStatusBadge(lead.status, isEn);
             const platformMeta = getPlatformStyle(lead.platform);
             const isUpdating = updatingLeadId === lead.id;
 
@@ -566,13 +589,12 @@ export default function LeadInboxPage() {
                         ).className
                       }`}
                     >
-                      โอกาสซื้อ:{" "}
-                      {
-                        getIntentBadgeStyle(
-                          lead.intentScore,
-                          lead.intentLabelTh,
-                        ).label
-                      }
+                      {isEn ? "Intent:" : "โอกาสซื้อ:"}{" "}
+                      {formatIntentTierLabel(
+                        lead.intentScore,
+                        locale,
+                        lead.intentLabelTh,
+                      )}
                     </span>
                   </div>
                 </div>
@@ -593,14 +615,25 @@ export default function LeadInboxPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800">
                           <MessageSquareHeart className="h-4 w-4 text-sky-600" />
-                          ร่างคำตอบภาษาไทย (เลือกสลับโทนได้):
+                          {isEn
+                            ? "AI Reply Drafts (Choose Tone):"
+                            : "ร่างคำตอบภาษาไทย (เลือกสลับโทนได้):"}
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {(
                             [
-                              ["user_review", "ผู้ใช้จริงแนะนำ"],
-                              ["expert_guru", "กูรูให้ความรู้"],
-                              ["polite_admin", "ผู้ขาย / แอดมินสุภาพ"],
+                              [
+                                "user_review",
+                                isEn ? "Peer Review" : "ผู้ใช้จริงแนะนำ",
+                              ],
+                              [
+                                "expert_guru",
+                                isEn ? "Expert Advice" : "กูรูให้ความรู้",
+                              ],
+                              [
+                                "polite_admin",
+                                isEn ? "Seller / Admin" : "ผู้ขาย / แอดมินสุภาพ",
+                              ],
                             ] as const
                           ).map(([key, label]) => (
                             <button
@@ -632,13 +665,17 @@ export default function LeadInboxPage() {
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/70 bg-white/90 px-3.5 py-2.5 text-xs text-slate-600">
                       <span className="inline-flex items-center gap-1.5 font-medium">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                        แพ็กเกจเริ่มต้นยังไม่รวมการร่างข้อความตอบคอมเมนต์
+                        {isEn
+                          ? "AI reply drafting is not included in Starter Search."
+                          : "แพ็กเกจเริ่มต้นยังไม่รวมการร่างข้อความตอบคอมเมนต์"}
                       </span>
                       <Link
                         href="/dashboard/billing"
                         className="font-bold text-sky-700 hover:underline"
                       >
-                        ปลดล็อก AI ร่างตอบ 3 โทน + เฝ้าโพสต์แจ้งเตือน LINE (Pro Radar ฿590) →
+                        {isEn
+                          ? "Unlock 3-tone AI replies + 24/7 alerts (Pro Radar $19/mo) →"
+                          : "ปลดล็อก AI ร่างตอบ 3 โทน + เฝ้าโพสต์แจ้งเตือน LINE (Pro Radar ฿590) →"}
                       </Link>
                     </div>
                   )}
@@ -742,7 +779,7 @@ export default function LeadInboxPage() {
                         onClick={() => handleOpenOriginalPost(lead)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:brightness-105"
                       >
-                        เปิดดูโพสต์ต้นทาง
+                        {isEn ? "Open Original Post" : "เปิดดูโพสต์ต้นทาง"}
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </div>

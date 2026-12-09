@@ -585,6 +585,51 @@ async function main() {
     },
   );
 
+  await runCase(
+    "TC-AI-12",
+    "US/EU English Mode: คัดกรองโพสต์ภาษาอังกฤษ (WTB/Looking to buy vs For Sale) และร่างคำตอบภาษาอังกฤษ 3 โทน",
+    async () => {
+      const enCtx = {
+        productName: "Rolex Submariner",
+        category: "Luxury Watches",
+        keywords: ["rolex", "submariner"],
+        negativeKeywords: [],
+      };
+
+      // Seller listing must be rejected
+      assert.equal(
+        passesStageOneFilter(
+          "Rolex Submariner 126610LN For Sale - In stock, DM to order!",
+          enCtx,
+        ).passed,
+        false,
+      );
+
+      // Genuine US/EU buyer must pass as very_high
+      const buyer = passesStageOneFilter(
+        "WTB Rolex Submariner no date, cash ready in NYC, anyone selling?",
+        enCtx,
+      );
+      assert.equal(buyer.passed, true);
+      assert.equal(buyer.detectedIntentTier, "very_high");
+
+      const scored = await scoreSocialPostAndDraftReplies(
+        "WTB Rolex Submariner no date, cash ready in NYC, anyone selling?",
+        {
+          ...enCtx,
+          uspHighlights: "Full box & papers 2023, local meetup available",
+          icpPersona: "Watch collectors looking for clean full-set Submariner",
+          competitors: [],
+          politeParticle: "",
+          replyLanguage: "en",
+        },
+      );
+      assert.equal(getBuyerIntentTier(scored.intentScore).labelEn, "Very High");
+      assert.ok(scored.drafts.user_review.length > 20);
+      assert.ok(scored.drafts.polite_admin.length > 20);
+    },
+  );
+
   const failed = results.filter((r) => !r.passed);
   console.log(
     `\n📊 Summary: ${results.length - failed.length}/${results.length} unit & security tests passed.`,

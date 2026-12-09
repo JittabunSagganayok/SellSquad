@@ -1,7 +1,9 @@
 "use client";
 
 import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
+import { useLocale } from "@/components/LocaleProvider";
 import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
+import { formatIntentTierLabel } from "@/lib/i18n";
 import {
   ArrowRight,
   Check,
@@ -68,15 +70,28 @@ interface MemberInfo {
   provider: string;
 }
 
-const PRESET_EXAMPLES = [
+const PRESET_EXAMPLES_TH = [
   { label: "Rolex Submariner มือสอง", tag: "นาฬิกา/แบรนด์เนม" },
   { label: "Honda Civic FE", tag: "รถยนต์มือสอง" },
   { label: "กระเป๋า Celine มือสอง", tag: "ส่งต่อของสะสม" },
   { label: "เซรั่มลดรอยสิวผิวแพ้ง่าย", tag: "ร้านค้า/แบรนด์" },
 ];
 
+const PRESET_EXAMPLES_EN = [
+  { label: "Rolex Submariner", tag: "Luxury Watch" },
+  { label: "Honda Civic", tag: "Used Car" },
+  { label: "Leica Q2 Camera", tag: "Gear / Resale" },
+  { label: "Sensitive skin serum", tag: "Brand / Shop" },
+];
+
 export function FreeLiveScanPlayground() {
-  const [query, setQuery] = useState("Rolex Submariner มือสอง");
+  const { locale } = useLocale();
+  const isEn = locale === "en";
+  const presets = isEn ? PRESET_EXAMPLES_EN : PRESET_EXAMPLES_TH;
+
+  const [query, setQuery] = useState(
+    isEn ? "Rolex Submariner" : "Rolex Submariner มือสอง",
+  );
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [oauthLineEnabled, setOauthLineEnabled] = useState(false);
   const [oauthGoogleEnabled, setOauthGoogleEnabled] = useState(false);
@@ -142,7 +157,7 @@ export function FreeLiveScanPlayground() {
       const res = await fetch("/api/trial-scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: targetQuery }),
+        body: JSON.stringify({ query: targetQuery, locale }),
       });
 
       const data = (await res.json()) as {
@@ -301,10 +316,14 @@ export function FreeLiveScanPlayground() {
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-bold text-sky-600">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              ทดลองใช้ฟรีบนหน้าเว็บ (1 ฟีเจอร์ · สำหรับสมาชิก)
+              {isEn
+                ? "Free Live Web Trial (Members Only)"
+                : "ทดลองใช้ฟรีบนหน้าเว็บ (สำหรับสมาชิก)"}
             </div>
             <h2 className="mt-1 text-xl font-bold text-slate-900 md:text-2xl">
-              ลองสแกนหาคนที่กำลังประกาศซื้อของชิ้นเดียวกับคุณตอนนี้
+              {isEn
+                ? "Search for people actively looking to buy your item right now"
+                : "ลองสแกนหาคนที่กำลังประกาศซื้อของชิ้นเดียวกับคุณตอนนี้"}
             </h2>
           </div>
 
@@ -312,23 +331,25 @@ export function FreeLiveScanPlayground() {
             <div className="flex items-center gap-2 self-start rounded-full border border-emerald-200 bg-emerald-50/80 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 sm:self-auto">
               <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
               <span>
-                {member.name} · ฟรีเหลือ{" "}
+                {member.name} · {isEn ? "Free left" : "ฟรีเหลือ"}{" "}
                 <strong className="tabular-nums">
                   {scansRemaining}/{scansMax}
                 </strong>{" "}
-                ครั้ง
+                {isEn ? "left" : "ครั้ง"}
               </span>
               <button
                 type="button"
                 onClick={handleSignOut}
                 className="ml-1 text-[11px] font-normal text-slate-400 underline hover:text-slate-600"
               >
-                สลับบัญชี
+                {isEn ? "Switch" : "สลับบัญชี"}
               </button>
             </div>
           ) : (
             <span className="self-start rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-600 sm:self-auto">
-              สมัครสมาชิกฟรี · สแกนสดได้ {scansMax} ครั้ง
+              {isEn
+                ? `Free sign-up · ${scansMax} live searches included`
+                : `สมัครสมาชิกฟรี · สแกนสดได้ ${scansMax} ครั้ง`}
             </span>
           )}
         </div>
@@ -345,7 +366,11 @@ export function FreeLiveScanPlayground() {
               required
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="พิมพ์ของที่อยากขาย เช่น Rolex Submariner, ขาย Civic FE, เซรั่มลดรอยสิว..."
+              placeholder={
+                isEn
+                  ? "Enter item to sell, e.g. Rolex Submariner, Honda Civic, Leica Q2..."
+                  : "พิมพ์ของที่อยากขาย เช่น Rolex Submariner, ขาย Civic FE, เซรั่มลดรอยสิว..."
+              }
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 py-3.5 pr-4 pl-11 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white"
             />
           </div>
@@ -357,11 +382,13 @@ export function FreeLiveScanPlayground() {
             {scanning ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังส่องโพสต์สด...
+                {isEn ? "Searching Facebook..." : "กำลังส่องโพสต์สด..."}
               </>
             ) : (
               <>
-                ทดลองสแกนหาคนซื้อฟรี
+                {isEn
+                  ? "Search Live Buyers Free"
+                  : "ทดลองสแกนหาคนซื้อฟรี"}
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -370,8 +397,10 @@ export function FreeLiveScanPlayground() {
 
         {/* Quick Preset Chips (C2C + B2B Examples) */}
         <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-400">ตัวอย่างยอดฮิต:</span>
-          {PRESET_EXAMPLES.map((item) => (
+          <span className="text-slate-400">
+            {isEn ? "Popular examples:" : "ตัวอย่างยอดฮิต:"}
+          </span>
+          {presets.map((item) => (
             <button
               key={item.label}
               type="button"
@@ -514,13 +543,12 @@ export function FreeLiveScanPlayground() {
                           ).badgeClass
                         }`}
                       >
-                        โอกาสซื้อ:{" "}
-                        {
-                          getIntentLabelFromScore(
-                            lead.intentScore,
-                            lead.intentLabelTh,
-                          ).label
-                        }
+                        {isEn ? "Buyer Intent:" : "โอกาสซื้อ:"}{" "}
+                        {formatIntentTierLabel(
+                          lead.intentScore,
+                          locale,
+                          lead.intentLabelTh,
+                        )}
                       </span>
                     </div>
                     <p className="font-body mt-2 text-xs leading-relaxed font-medium text-slate-900">
@@ -540,8 +568,21 @@ export function FreeLiveScanPlayground() {
                       <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-[11px] text-slate-500">
                         <Lock className="h-3 w-3 shrink-0 text-amber-600" />
                         <span>
-                          AI ร่างตอบคอมเมนต์ + แจ้งเตือน LINE เปิดให้ใน{" "}
-                          <strong className="text-sky-700">Pro Radar (฿590)</strong>
+                          {isEn ? (
+                            <>
+                              AI Reply Drafting &amp; 24/7 Alerts available on{" "}
+                              <strong className="text-sky-700">
+                                Pro Radar ($19/mo)
+                              </strong>
+                            </>
+                          ) : (
+                            <>
+                              AI ร่างตอบคอมเมนต์ + แจ้งเตือน LINE เปิดให้ใน{" "}
+                              <strong className="text-sky-700">
+                                Pro Radar (฿590)
+                              </strong>
+                            </>
+                          )}
                         </span>
                       </div>
                     )}
@@ -575,7 +616,7 @@ export function FreeLiveScanPlayground() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-sky-700"
                     >
-                      เปิดโพสต์
+                      {isEn ? "Open Post" : "เปิดโพสต์"}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
@@ -642,13 +683,13 @@ export function FreeLiveScanPlayground() {
                       className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:brightness-105"
                     >
                       <QrCode className="h-3.5 w-3.5" />
-                      เริ่มใช้งาน ฿199 / ฿590
+                      {isEn ? "Unlock $6 / $19" : "เริ่มใช้งาน ฿199 / ฿590"}
                     </Link>
                     <a
                       href="#pricing"
                       className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      เทียบแพ็กเกจ
+                      {isEn ? "Compare Plans" : "เทียบแพ็กเกจ"}
                     </a>
                   </div>
                 </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
+import { formatIntentTierLabel } from "@/lib/i18n";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -192,6 +194,8 @@ function formatResetClock(iso: string | null | undefined): string | null {
 }
 
 export default function QuickSellPage() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const formRef = useRef<HTMLFormElement | null>(null);
 
   const [items, setItems] = useState<CampaignRecord[]>([]);
@@ -547,13 +551,19 @@ export default function QuickSellPage() {
       <div>
         <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           <Tag className="h-3.5 w-3.5" />
-          ขายในนามบุคคล · เฟซบุ๊กส่วนตัว / นายหน้า / เจ้าของขายเอง
+          {isEn
+            ? "Sell as Individual · Personal Account / Broker / Direct Owner"
+            : "ขายในนามบุคคล · เฟซบุ๊กส่วนตัว / นายหน้า / เจ้าของขายเอง"}
         </div>
         <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-          ขายในนามบุคคล — ค้นหาและเฝ้าโพสต์คนต้องการซื้อ
+          {isEn
+            ? "Sell as Individual — Find & Watch Active Buyers"
+            : "ขายในนามบุคคล — ค้นหาและเฝ้าโพสต์คนต้องการซื้อ"}
         </h1>
         <p className="font-body mt-1 text-sm text-slate-500">
-          กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที และสามารถเปิดระบุคำกรองค้นหาเพิ่มเติมหรือลิงก์กลุ่ม Facebook (*เฉพาะกลุ่มเปิด) ได้ตามต้องการ
+          {isEn
+            ? "Fill in 3 quick fields to search for active buyers immediately, or expand optional filters for custom keywords, negative keywords, and public Facebook group URLs."
+            : "กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที และสามารถเปิดระบุคำกรองค้นหาเพิ่มเติมหรือลิงก์กลุ่ม Facebook (*เฉพาะกลุ่มเปิด) ได้ตามต้องการ"}
         </p>
       </div>
 
@@ -565,27 +575,37 @@ export default function QuickSellPage() {
               {planLimits.planLabelTh}
             </span>
             <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-              สินค้าที่ติดตาม: {items.length} / {planLimits.maxCampaigns} ชิ้น
+              {isEn
+                ? `Saved items: ${items.length} / ${planLimits.maxCampaigns}`
+                : `สินค้าที่ติดตาม: ${items.length} / ${planLimits.maxCampaigns} ชิ้น`}
             </span>
 
             {planLimits.searchLimitPerWindow != null && (
               <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">
                 <Clock className="h-3.5 w-3.5 text-sky-600" />
-                โควตาค้นหารอบ {planLimits.searchWindowHours ?? 5} ชม.: เหลือ{" "}
+                {isEn
+                  ? `${planLimits.searchWindowHours ?? 5}h search quota:`
+                  : `โควตาค้นหารอบ ${planLimits.searchWindowHours ?? 5} ชม.: เหลือ`}{" "}
                 <strong>
                   {planLimits.windowSearchesRemaining ??
                     planLimits.searchLimitPerWindow}
                 </strong>{" "}
-                / {planLimits.searchLimitPerWindow} ครั้ง
-                {resetClockLabel ? ` (รีเซ็ต ${resetClockLabel} น.)` : ""}
+                / {planLimits.searchLimitPerWindow}{" "}
+                {isEn ? "left" : "ครั้ง"}
+                {resetClockLabel
+                  ? isEn
+                    ? ` (resets ${resetClockLabel})`
+                    : ` (รีเซ็ต ${resetClockLabel} น.)`
+                  : ""}
               </span>
             )}
 
             {planLimits.effectiveTier === "personal" &&
               planLimits.maxProductSwitches !== null && (
                 <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                  สลับสินค้าได้อีก {planLimits.productSwitchesRemaining} /{" "}
-                  {planLimits.maxProductSwitches} ครั้ง
+                  {isEn
+                    ? `Switches left: ${planLimits.productSwitchesRemaining} / ${planLimits.maxProductSwitches}`
+                    : `สลับสินค้าได้อีก ${planLimits.productSwitchesRemaining} / ${planLimits.maxProductSwitches} ครั้ง`}
                 </span>
               )}
           </div>
@@ -595,9 +615,11 @@ export default function QuickSellPage() {
               href="/dashboard/billing"
               className="inline-flex items-center gap-1 font-bold text-teal-700 hover:text-teal-800"
             >
-              {planLimits.effectiveTier === "personal"
-                ? "อัปเกรด Pro Radar (฿590) เฝ้าโพสต์ + แจ้งเตือน LINE + AI ร่างตอบ"
-                : "ดูแพ็กเกจเริ่มต้น (฿199) / Pro Radar (฿590)"}
+              {isEn
+                ? "Upgrade to Pro Radar ($19/mo) for 24/7 Watch + AI Replies"
+                : planLimits.effectiveTier === "personal"
+                  ? "อัปเกรด Pro Radar (฿590) เฝ้าโพสต์ + แจ้งเตือน LINE + AI ร่างตอบ"
+                  : "ดูแพ็กเกจเริ่มต้น (฿199) / Pro Radar (฿590)"}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -847,13 +869,12 @@ export default function QuickSellPage() {
                         ).className
                       }`}
                     >
-                      โอกาสซื้อ:{" "}
-                      {
-                        getQuickSellIntentBadge(
-                          lead.intentScore,
-                          lead.intentLabelTh,
-                        ).label
-                      }
+                      {isEn ? "Intent:" : "โอกาสซื้อ:"}{" "}
+                      {formatIntentTierLabel(
+                        lead.intentScore,
+                        locale,
+                        lead.intentLabelTh,
+                      )}
                     </span>
                   </div>
 
@@ -1079,16 +1100,20 @@ export default function QuickSellPage() {
           >
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800">
               <SlidersHorizontal className="h-4 w-4 text-teal-600" />
-              ตัวเลือกกรองการค้นหาเพิ่มเติม (คำค้นหาเสริม · คำที่ต้องการตัดออก · ลิงก์กลุ่มเปิด Facebook)
+              {isEn
+                ? "Optional Search Filters (Extra Keywords · Negative Keywords · Public Facebook Groups)"
+                : "ตัวเลือกกรองการค้นหาเพิ่มเติม (คำค้นหาเสริม · คำที่ต้องการตัดออก · ลิงก์กลุ่มเปิด Facebook)"}
             </span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700">
               {showAdvancedFilters ? (
                 <>
-                  ซ่อนตัวกรอง <ChevronUp className="h-4 w-4" />
+                  {isEn ? "Hide Filters" : "ซ่อนตัวกรอง"}{" "}
+                  <ChevronUp className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  ตั้งค่าเพิ่ม <ChevronDown className="h-4 w-4" />
+                  {isEn ? "Customize" : "ตั้งค่าเพิ่ม"}{" "}
+                  <ChevronDown className="h-4 w-4" />
                 </>
               )}
             </span>
@@ -1185,14 +1210,20 @@ export default function QuickSellPage() {
             {submittingAndScanning ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                กำลังบันทึกและค้นหาคนซื้อ...
+                {isEn
+                  ? "Saving & Searching Buyers..."
+                  : "กำลังบันทึกและค้นหาคนซื้อ..."}
               </>
             ) : (
               <>
                 <Search className="h-4 w-4" />
-                {editingId
-                  ? "บันทึกการแก้ไขและค้นหาคนซื้อทันที"
-                  : "บันทึกและค้นหาคนซื้อทันที"}
+                {isEn
+                  ? editingId
+                    ? "Save Changes & Search Now"
+                    : "Save & Search Buyers Now"
+                  : editingId
+                    ? "บันทึกการแก้ไขและค้นหาคนซื้อทันที"
+                    : "บันทึกและค้นหาคนซื้อทันที"}
               </>
             )}
           </button>

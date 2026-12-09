@@ -1,6 +1,7 @@
 "use client";
 
 import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
+import { LanguageToggle, useLocale } from "@/components/LocaleProvider";
 import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
 import { Loader2, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -8,6 +9,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function LoginPage() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -116,22 +119,27 @@ export default function LoginPage() {
             </span>
             <span className="text-xl font-bold text-slate-900">SellScout</span>
           </Link>
-          <div className="animate-mascot-float">
-            <CuteDetectiveSvg className="h-16 w-16" />
+          <div className="flex items-center gap-2">
+            <LanguageToggle compact />
+            <div className="animate-mascot-float">
+              <CuteDetectiveSvg className="h-14 w-14" />
+            </div>
           </div>
         </div>
 
         <h1 className="mt-4 text-2xl leading-[1.32] font-bold text-slate-900">
-          สมัครสมาชิก / เข้าสู่ระบบ
+          {isEn ? "Sign In / Create Account" : "สมัครสมาชิก / เข้าสู่ระบบ"}
         </h1>
         <p className="font-body mt-1.5 text-sm text-slate-500">
-          กรอกอีเมลสำหรับรับข่าวสารอัปเดต แล้วกดเข้าสู่ระบบด้วย LINE เพื่อรับสิทธิ์ทดลองสแกนหาคนซื้อฟรี 3 ครั้ง
+          {isEn
+            ? "Enter your email to get started and receive 3 free live buyer searches in Facebook groups."
+            : "กรอกอีเมลสำหรับรับข่าวสารอัปเดต แล้วกดเข้าสู่ระบบด้วย LINE เพื่อรับสิทธิ์ทดลองสแกนหาคนซื้อฟรี 3 ครั้ง"}
         </p>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void handleMemberSignIn("line");
+            void handleMemberSignIn(isEn && oauthStatus.google ? "google" : "line");
           }}
           className="mt-6 space-y-4"
         >
@@ -140,7 +148,8 @@ export default function LoginPage() {
               htmlFor="member-email"
               className="block text-xs font-bold text-slate-700"
             >
-              อีเมลสำหรับติดตามข่าวสารและอัปเดต <span className="text-rose-500">*</span>
+              {isEn ? "Email Address" : "อีเมลสำหรับติดตามข่าวสารและอัปเดต"}{" "}
+              <span className="text-rose-500">*</span>
             </label>
             <div className="relative mt-1.5">
               <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -162,9 +171,29 @@ export default function LoginPage() {
             </p>
           )}
 
+          {(oauthStatus.google || isEn) && (
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => handleMemberSignIn("google")}
+              className={`flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-sm font-semibold transition disabled:opacity-60 ${
+                isEn
+                  ? "bg-slate-900 text-white shadow-md hover:bg-slate-800"
+                  : "border border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+              }`}
+            >
+              <GoogleLogo className="h-5 w-5 shrink-0" />
+              {isEn ? "Continue with Google" : "ดำเนินการต่อด้วยบัญชี Google"}
+            </button>
+          )}
+
           <button
             type="submit"
             disabled={signingIn}
+            onClick={(e) => {
+              e.preventDefault();
+              void handleMemberSignIn("line");
+            }}
             className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-[#06C755] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105 disabled:opacity-60"
           >
             {signingIn ? (
@@ -172,20 +201,8 @@ export default function LoginPage() {
             ) : (
               <LineLogo className="h-5 w-5 shrink-0 rounded-md ring-1 ring-white/40" />
             )}
-            เข้าสู่ระบบด้วย LINE
+            {isEn ? "Continue with LINE" : "เข้าสู่ระบบด้วย LINE"}
           </button>
-
-          {oauthStatus.google && (
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={() => handleMemberSignIn("google")}
-              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
-            >
-              <GoogleLogo className="h-5 w-5 shrink-0" />
-              ดำเนินการต่อด้วยบัญชี Google
-            </button>
-          )}
         </form>
 
         <p className="mt-5 flex items-center gap-1.5 text-[11px] text-slate-400">

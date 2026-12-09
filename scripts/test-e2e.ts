@@ -397,6 +397,34 @@ async function main() {
         );
       },
     );
+
+    await runCase(
+      "TC-UI-06",
+      "US/EU English Mode (?lang=en / EN toggle): แสดงหน้าเว็บภาษาอังกฤษและราคา USD ($0, $6, $19, $59) ครบถ้วน",
+      async () => {
+        await page.goto(`${BASE_URL}/?lang=en`, { waitUntil: "networkidle" });
+        await page
+          .getByText("Find Ready-to-Buy Leads on")
+          .waitFor({ timeout: 5000 });
+        const enPricing = await page.locator("#pricing").innerText();
+        assert.ok(enPricing.includes("$0"));
+        assert.ok(enPricing.includes("$6"));
+        assert.ok(enPricing.includes("$19"));
+        assert.ok(enPricing.includes("$59"));
+
+        await page.goto(`${BASE_URL}/dashboard/billing`, {
+          waitUntil: "networkidle",
+        });
+        const enBilling = await page.locator("main").innerText();
+        assert.ok(enBilling.includes("Plans & Billing"));
+        assert.ok(enBilling.includes("$6"));
+        assert.ok(enBilling.includes("$19"));
+        assert.ok(enBilling.includes("$59"));
+
+        // Switch back to Thai cleanly
+        await page.goto(`${BASE_URL}/?lang=th`, { waitUntil: "networkidle" });
+      },
+    );
   } finally {
     if (browser) await browser.close();
     if (spawnedServer) spawnedServer.kill();

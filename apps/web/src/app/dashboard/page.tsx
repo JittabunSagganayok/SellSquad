@@ -12,11 +12,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
+import { LOCALE_COOKIE_NAME, formatIntentTierLabel, normalizeLocale } from "@/lib/i18n";
 import {
   type DashboardRealStats,
   getDashboardOverviewStats,
 } from "@/lib/lead-service";
 import { getCurrentMemberSession } from "@/lib/member-session";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,10 @@ const EMPTY_STATS: DashboardRealStats = {
 };
 
 export default async function DashboardOverviewPage() {
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+  const isEn = locale === "en";
+
   const session = await getCurrentMemberSession();
   const stats =
     session.workspace && isDatabaseConfigured()
@@ -44,42 +50,71 @@ export default async function DashboardOverviewPage() {
 
   const radarBadge =
     stats.activeAutoRadarCampaigns > 0 && stats.minPollIntervalMinutes
-      ? `บอทสแกนทุก ${stats.minPollIntervalMinutes} นาที`
+      ? isEn
+        ? `Auto-watch every ${stats.minPollIntervalMinutes}m`
+        : `บอทสแกนทุก ${stats.minPollIntervalMinutes} นาที`
       : stats.totalCampaigns > 0
-        ? `มี ${stats.totalCampaigns} รายการ (โหมดสแกนเอง)`
-        : "ยังไม่ได้ตั้งรายการขาย";
+        ? isEn
+          ? `${stats.totalCampaigns} active (Manual Search)`
+          : `มี ${stats.totalCampaigns} รายการ (โหมดสแกนเอง)`
+        : isEn
+          ? "No product set yet"
+          : "ยังไม่ได้ตั้งรายการขาย";
 
   const squadStats = [
     {
-      title: "โพสต์ลูกค้าพร้อมซื้อที่พบ",
-      value: `${stats.totalLeads} รายการ`,
-      sub: `พบวันนี้ +${stats.todayLeads} · โอกาสซื้อระดับสูง-สูงมาก ${stats.highIntentLeads} โพสต์`,
+      title: isEn
+        ? "Ready-to-Buy Leads Found"
+        : "โพสต์ลูกค้าพร้อมซื้อที่พบ",
+      value: isEn ? `${stats.totalLeads} leads` : `${stats.totalLeads} รายการ`,
+      sub: isEn
+        ? `Today +${stats.todayLeads} · High / Very High ${stats.highIntentLeads}`
+        : `พบวันนี้ +${stats.todayLeads} · โอกาสซื้อระดับสูง-สูงมาก ${stats.highIntentLeads} โพสต์`,
       icon: Radar,
       badge: radarBadge,
     },
     {
-      title: "แจ้งเตือนเข้า LINE",
-      value: `${stats.lineNotifiedCount} ครั้ง`,
+      title: isEn ? "Instant Alerts Sent" : "แจ้งเตือนเข้า LINE",
+      value: isEn
+        ? `${stats.lineNotifiedCount} alerts`
+        : `${stats.lineNotifiedCount} ครั้ง`,
       sub:
         stats.unreadNewLeads > 0
-          ? `รอเปิดตรวจในถาดอีก ${stats.unreadNewLeads} โพสต์ใหม่`
-          : "ตรวจครบทุกโพสต์ใหม่แล้ว",
+          ? isEn
+            ? `${stats.unreadNewLeads} new unread leads in inbox`
+            : `รอเปิดตรวจในถาดอีก ${stats.unreadNewLeads} โพสต์ใหม่`
+          : isEn
+            ? "All new leads reviewed"
+            : "ตรวจครบทุกโพสต์ใหม่แล้ว",
       icon: BellRing,
-      badge: stats.totalCampaigns > 0 ? "พร้อมแจ้งเตือน" : "รอเพิ่มสินค้า",
+      badge:
+        stats.totalCampaigns > 0
+          ? isEn
+            ? "Ready"
+            : "พร้อมแจ้งเตือน"
+          : isEn
+            ? "Waiting"
+            : "รอเพิ่มสินค้า",
     },
     {
-      title: "ทักขาย / ตอบคอมเมนต์แล้ว",
-      value: `${stats.repliedCount} โพสต์`,
-      sub: `เปิดดูรายละเอียดแล้วรวม ${stats.openedCount} โพสต์`,
+      title: isEn ? "Replied / Contacted" : "ทักขาย / ตอบคอมเมนต์แล้ว",
+      value: isEn
+        ? `${stats.repliedCount} posts`
+        : `${stats.repliedCount} โพสต์`,
+      sub: isEn
+        ? `Opened ${stats.openedCount} posts total`
+        : `เปิดดูรายละเอียดแล้วรวม ${stats.openedCount} โพสต์`,
       icon: MessageSquareHeart,
-      badge: "ข้อมูลจริงจากบัญชีคุณ",
+      badge: isEn ? "Live account data" : "ข้อมูลจริงจากบัญชีคุณ",
     },
     {
-      title: "สตูดิโอสร้างคลิปรีวิวสินค้า AI",
+      title: isEn ? "AI Review Video Studio" : "สตูดิโอสร้างคลิปรีวิวสินค้า AI",
       value: "Coming Soon",
-      sub: "เปิดให้เรนเดอร์คลิปจริงในอัปเดตถัดไป",
+      sub: isEn
+        ? "Launching in upcoming MVP update"
+        : "เปิดให้เรนเดอร์คลิปจริงในอัปเดตถัดไป",
       icon: Video,
-      badge: "เร็วๆ นี้",
+      badge: isEn ? "Coming Soon" : "เร็วๆ นี้",
     },
   ];
 
@@ -92,10 +127,12 @@ export default async function DashboardOverviewPage() {
           </div>
           <div>
             <h1 className="text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-              ห้องบัญชาการ SellScout
+              {isEn ? "SellScout Overview" : "ห้องบัญชาการ SellScout"}
             </h1>
             <p className="font-body mt-1 text-sm text-slate-500">
-              ติดตามจำนวนโพสต์คนอยากซื้อจริง สถานะการตอบกลับ และรายการสินค้าที่คุณตั้งเรดาร์ส่องไว้ในหน้าเดียว
+              {isEn
+                ? "Track real-time buyer posts, reply status, and monitored items across Facebook groups."
+                : "ติดตามจำนวนโพสต์คนอยากซื้อจริง สถานะการตอบกลับ และรายการสินค้าที่คุณตั้งเรดาร์ส่องไว้ในหน้าเดียว"}
             </p>
           </div>
         </div>
@@ -106,14 +143,14 @@ export default async function DashboardOverviewPage() {
             className="inline-flex items-center gap-1.5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
           >
             <Tag className="h-3.5 w-3.5" />
-            ขายในนามบุคคล
+            {isEn ? "Sell as Individual" : "ขายในนามบุคคล"}
           </Link>
           <Link
             href="/dashboard/campaigns/new"
             className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-sky-500/20 hover:brightness-105"
           >
             <Plus className="h-3.5 w-3.5" />
-            ขายในนามเพจ / ร้านค้า
+            {isEn ? "Sell as Page / Shop" : "ขายในนามเพจ / ร้านค้า"}
           </Link>
         </div>
       </div>
@@ -190,7 +227,8 @@ export default async function DashboardOverviewPage() {
                             : "border-amber-200 bg-amber-50 text-amber-800"
                       }`}
                     >
-                      โอกาสซื้อ: {lead.intentLabelTh}
+                      {isEn ? "Intent:" : "โอกาสซื้อ:"}{" "}
+                      {formatIntentTierLabel(0, locale, lead.intentLabelTh)}
                     </span>
                   </div>
                   <p className="font-body mt-2 line-clamp-2 text-sm text-slate-800">
@@ -226,57 +264,72 @@ export default async function DashboardOverviewPage() {
         <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-b from-teal-50/40 to-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
             <Tag className="h-4 w-4" />
-            สำหรับผู้ขายอิสระ · นายหน้า · เจ้าของขายเอง
+            {isEn
+              ? "For Independent Sellers & Brokers"
+              : "สำหรับผู้ขายอิสระ · นายหน้า · เจ้าของขายเอง"}
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ขายในนามบุคคล
+            {isEn ? "Sell as Individual" : "ขายในนามบุคคล"}
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที พร้อมตัวเลือกปรับคำกรองค้นหาและลิงก์กลุ่มเปิด Facebook เพิ่มเติมได้ตามต้องการ
+            {isEn
+              ? "Fill 3 quick fields to immediately search buyer posts, with optional custom keywords and public Facebook group links."
+              : "กรอกข้อมูลสินค้าหลักเพียง 3 ช่องเพื่อค้นหาโพสต์คนตามหาซื้อทันที พร้อมตัวเลือกปรับคำกรองค้นหาและลิงก์กลุ่มเปิด Facebook เพิ่มเติมได้ตามต้องการ"}
           </p>
           <Link
             href="/dashboard/quick-sell"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 hover:text-teal-800"
           >
-            ไปยังหน้าขายในนามบุคคล <ArrowRight className="h-4 w-4" />
+            {isEn ? "Go to Individual Mode" : "ไปยังหน้าขายในนามบุคคล"}{" "}
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600">
             <Sparkles className="h-4 w-4" />
-            สำหรับเพจแบรนด์ · ร้านค้า · คลินิก
+            {isEn
+              ? "For Brand Pages · Shops · Teams"
+              : "สำหรับเพจแบรนด์ · ร้านค้า · คลินิก"}
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            ขายในนามเพจ / ร้านค้า
+            {isEn ? "Sell as Page / Shop" : "ขายในนามเพจ / ร้านค้า"}
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            ตั้งค่าจุดขายของเพจ ลักษณะลูกค้า คู่แข่ง โทนแอดมิน และลิงก์เฝ้ารอโพสต์ในกลุ่มเปิด Facebook สำหรับดูแลหลายสินค้าอย่างเป็นระบบ
+            {isEn
+              ? "Configure brand USPs, target buyer persona, reply tone, and public Facebook group watchers across multiple products."
+              : "ตั้งค่าจุดขายของเพจ ลักษณะลูกค้า คู่แข่ง โทนแอดมิน และลิงก์เฝ้ารอโพสต์ในกลุ่มเปิด Facebook สำหรับดูแลหลายสินค้าอย่างเป็นระบบ"}
           </p>
           <Link
             href="/dashboard/campaigns/new"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 hover:text-sky-700"
           >
-            ไปยังหน้าขายในนามเพจ / ร้านค้า <ArrowRight className="h-4 w-4" />
+            {isEn ? "Go to Page / Shop Mode" : "ไปยังหน้าขายในนามเพจ / ร้านค้า"}{" "}
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
             <BellRing className="h-4 w-4" />
-            รวมโพสต์คนอยากซื้อทั้งหมด
+            {isEn ? "All Discovered Buyers" : "รวมโพสต์คนอยากซื้อทั้งหมด"}
           </div>
           <h2 className="mt-2 text-lg font-bold text-slate-900">
-            เปิดถาดลูกค้า &amp; คัดลอกคำตอบ
+            {isEn
+              ? "Buyer Lead Inbox & Replies"
+              : "เปิดถาดลูกค้า & คัดลอกคำตอบ"}
           </h2>
           <p className="font-body mt-1.5 text-sm leading-relaxed text-slate-500">
-            ดูโพสต์ที่เรดาร์จับได้ทั้งหมด เลือกโทนคำตอบภาษาไทย (ผู้ใช้จริง / กูรู / แอดมิน) แล้วเปิดลิงก์โพสต์ไปตอบลูกค้าทันที
+            {isEn
+              ? "Review discovered posts ranked by buying intent, copy 3-tone AI replies, and jump straight to the Facebook post."
+              : "ดูโพสต์ที่เรดาร์จับได้ทั้งหมด เลือกโทนคำตอบภาษาไทย (ผู้ใช้จริง / กูรู / แอดมิน) แล้วเปิดลิงก์โพสต์ไปตอบลูกค้าทันที"}
           </p>
           <Link
             href="/dashboard/leads"
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-600 hover:text-emerald-700"
           >
-            เปิดถาดลูกค้า (Lead Inbox) <ArrowRight className="h-4 w-4" />
+            {isEn ? "Open Buyer Leads" : "เปิดถาดลูกค้า (Lead Inbox)"}{" "}
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>

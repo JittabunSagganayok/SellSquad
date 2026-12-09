@@ -12,6 +12,7 @@ export interface CampaignContextInput {
   negativeKeywords: string[];
   politeParticle: string;
   contactCtaText?: string | null;
+  replyLanguage?: "th" | "en";
 }
 
 export type BuyerIntentLevel = "very_high" | "high" | "medium" | "low";
@@ -19,23 +20,27 @@ export type BuyerIntentLevel = "very_high" | "high" | "medium" | "low";
 export interface BuyerIntentTierMeta {
   level: BuyerIntentLevel;
   labelTh: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
+  labelEn: "Very High" | "High" | "Medium" | "Low";
   badgeTextTh: string;
+  badgeTextEn: string;
   minScore: number;
 }
 
 /**
- * Maps numeric intentScore (0-100) into calibrated, accurate 3-level Thai buyer tiers:
- * - สูงมาก (85-100): Direct active purchase / wanted post (ตามหา, ตั้งรับ, มีงบพร้อมจบ, ซื้อสด/พร้อมโอน)
- * - สูง (70-84): Active model comparison or budgeted decision before buying (มีงบ..., เลือกรุ่นไหน, เทียบ 2 รุ่นก่อนซื้อ)
- * - กลาง (55-69): Early recommendation / problem-solving inquiry before purchase (แนะนำหน่อย, น่าซื้อไหม, ผิวแพ้ง่ายใช้อะไรดี)
- * - ต่ำ (<55): Non-buyer chatter, repair/parts mismatch, or seller ad -> discarded before entering inbox
+ * Maps numeric intentScore (0-100) into calibrated, accurate 3-level buyer tiers:
+ * - สูงมาก / Very High (85-100): Direct active purchase / wanted post
+ * - สูง / High (70-84): Active model comparison or budgeted decision before buying
+ * - กลาง / Medium (55-69): Early recommendation / problem-solving inquiry before purchase
+ * - ต่ำ / Low (<55): Non-buyer chatter, repair/parts mismatch, or seller ad -> discarded
  */
 export function getBuyerIntentTier(score: number): BuyerIntentTierMeta {
   if (score >= 85) {
     return {
       level: "very_high",
       labelTh: "สูงมาก",
+      labelEn: "Very High",
       badgeTextTh: "โอกาสซื้อ: สูงมาก",
+      badgeTextEn: "Intent: Very High",
       minScore: 85,
     };
   }
@@ -43,7 +48,9 @@ export function getBuyerIntentTier(score: number): BuyerIntentTierMeta {
     return {
       level: "high",
       labelTh: "สูง",
+      labelEn: "High",
       badgeTextTh: "โอกาสซื้อ: สูง",
+      badgeTextEn: "Intent: High",
       minScore: 70,
     };
   }
@@ -51,14 +58,18 @@ export function getBuyerIntentTier(score: number): BuyerIntentTierMeta {
     return {
       level: "medium",
       labelTh: "กลาง",
+      labelEn: "Medium",
       badgeTextTh: "โอกาสซื้อ: กลาง",
+      badgeTextEn: "Intent: Medium",
       minScore: 55,
     };
   }
   return {
     level: "low",
     labelTh: "ต่ำ",
+    labelEn: "Low",
     badgeTextTh: "โอกาสซื้อ: ต่ำ",
+    badgeTextEn: "Intent: Low",
     minScore: 0,
   };
 }
@@ -87,6 +98,9 @@ const THAI_SELLER_SPAM_PATTERNS: RegExp[] = [
   /ขอความช่วยเหลือหน่อย(?:ครับ|ค่ะ).{0,60}(?:ตามหา|หาย|ขโมย)/i,
   // Counterfeit / replica listings
   /ก็อปเกรด|เกรดมิลเลอร์|งานมิลเลอร์|ก๊อปเกรด/i,
+  // English seller / dealer / stolen / replica spam patterns (for US/EU Facebook posts)
+  /\b(?:for sale|dm to order|pm for price|in stock|free shipping|link in bio|check out my shop|wts|selling my)\b/i,
+  /\b(?:stolen|missing watch|reward if found|superclone|replica watch)\b/i,
 ];
 
 const VEHICLE_CONTEXT_REGEX =
@@ -107,6 +121,8 @@ const VERY_HIGH_INTENT_PATTERNS: RegExp[] = [
   /พร้อมจบ(สด)?|พร้อมโอน|ซื้อสด/i,
   /(?:ใคร|ท่านไหน)(?:มี|อยาก|ต้องการ)?ปล่อย/i,
   /ใครขายบ้าง/i,
+  /\b(?:looking to buy|want to buy|wtb|anyone selling|where can i buy|ready to buy|cash ready)\b/i,
+  /\biso\b/i,
 ];
 
 const HIGH_INTENT_PATTERNS: RegExp[] = [
@@ -117,6 +133,7 @@ const HIGH_INTENT_PATTERNS: RegExp[] = [
   /ลังเล\s*\d?\s*รุ่น|กำลังตัดสินใจซื้อ|กำลังจะซื้อ|กำลังหารถ/i,
   /ซื้อที่ไหนดี|ซื้อร้านไหนดี|คลินิกไหนดี|ชี้เป้า/i,
   /ตามหาเซลล์/i,
+  /\b(?:looking for|searching for|which one should i|worth buying|budget|under\s*\$\d+)\b/i,
 ];
 
 const MEDIUM_INTENT_PATTERNS: RegExp[] = [
@@ -124,6 +141,7 @@ const MEDIUM_INTENT_PATTERNS: RegExp[] = [
   /แนะนำหน่อย|ช่วยแนะนำ|ขอคำแนะนำ|มีใครแนะนำ|มีตัวไหนแนะนำ|แนะนำ.+หน่อย(?:ครับ|ค่ะ|คะ)/i,
   /น่าซื้อไหม|น่าใช้ไหม|คุ้มไหม/i,
   /ใช้อะไรดี|ที่ไหนดี|แก้ยังไงดี/i,
+  /\b(?:any recommendations|recommend|advice on|should i get|thoughts on)\b/i,
 ];
 
 /**
@@ -286,10 +304,24 @@ export const LeadScoringResultSchema = z.object({
 
 export type LeadScoringResult = z.infer<typeof LeadScoringResultSchema>;
 
+function resolveReplyLanguage(
+  postText: string,
+  campaign: Pick<CampaignContextInput, "productName" | "replyLanguage">,
+): "th" | "en" {
+  if (campaign.replyLanguage === "en" || campaign.replyLanguage === "th") {
+    return campaign.replyLanguage;
+  }
+  const hasThai =
+    /[\u0E00-\u0E7F]/.test(postText) ||
+    /[\u0E00-\u0E7F]/.test(campaign.productName);
+  return hasThai ? "th" : "en";
+}
+
 function buildCalibratedFallbackScore(
   postText: string,
   campaign: CampaignContextInput,
 ): LeadScoringResult {
+  const lang = resolveReplyLanguage(postText, campaign);
   const particle = campaign.politeParticle.trim() || "ครับ";
   const ctaSuffix = campaign.contactCtaText
     ? ` (${campaign.contactCtaText})`
@@ -308,7 +340,9 @@ function buildCalibratedFallbackScore(
     return {
       intentScore: 20,
       intentSummary:
-        stageCheck.reason ?? "โพสต์ไม่เกี่ยวข้องกับการซื้อสินค้าโดยตรง",
+        lang === "en"
+          ? "Post is not a direct buyer inquiry for this item."
+          : (stageCheck.reason ?? "โพสต์ไม่เกี่ยวข้องกับการซื้อสินค้าโดยตรง"),
       buyerStage: "asking_recommendation",
       drafts: {
         user_review: "",
@@ -318,21 +352,46 @@ function buildCalibratedFallbackScore(
     };
   }
 
-  let intentScore = 62; // Default "กลาง" (55-69)
+  let intentScore = 62; // Default "กลาง" / "Medium" (55-69)
   let buyerStage: LeadScoringResult["buyerStage"] = "asking_recommendation";
 
   if (stageCheck.detectedIntentTier === "very_high") {
-    const hasUrgentOrCash = /พร้อมจบ|พร้อมโอน|ซื้อสด|ด่วน|ไม่เกิน\s*\d/.test(norm);
+    const hasUrgentOrCash =
+      /พร้อมจบ|พร้อมโอน|ซื้อสด|ด่วน|ไม่เกิน\s*\d|cash ready|ready to buy|\bwtb\b/.test(
+        norm,
+      );
     intentScore = hasUrgentOrCash ? 94 : 88;
     buyerStage = "ready_to_buy";
   } else if (stageCheck.detectedIntentTier === "high") {
-    const hasExplicitBudget = /มีงบ|งบไม่เกิน|งบประมาณ/.test(norm);
+    const hasExplicitBudget = /มีงบ|งบไม่เกิน|งบประมาณ|budget|under\s*\$\d+/.test(
+      norm,
+    );
     intentScore = hasExplicitBudget ? 81 : 75;
     buyerStage = "comparing_competitor";
   } else {
-    const hasProblemPain = /แพ้|สิว|พัง|ปัญหา|กลุ้ม/.test(norm);
+    const hasProblemPain = /แพ้|สิว|พัง|ปัญหา|กลุ้ม|issue|problem|sensitive/.test(
+      norm,
+    );
     intentScore = hasProblemPain ? 65 : 60;
     buyerStage = hasProblemPain ? "having_problem" : "asking_recommendation";
+  }
+
+  if (lang === "en") {
+    return {
+      intentScore,
+      intentSummary:
+        buyerStage === "ready_to_buy"
+          ? `Poster is actively looking to buy ${campaign.productName} right now.`
+          : buyerStage === "comparing_competitor"
+            ? `Poster is comparing options or has a set budget for ${campaign.productName}.`
+            : `Poster is asking for recommendations in ${campaign.category}.`,
+      buyerStage,
+      drafts: {
+        user_review: `I was actually looking into something similar recently! Ended up going with ${campaign.productName} (${campaign.uspHighlights}) and it's been solid so far — happy to share more details if helpful.`,
+        expert_guru: `If you're narrowing down options, I'd prioritize ${campaign.uspHighlights}. Based on current value, ${campaign.productName} checks those boxes really well.`,
+        polite_admin: `Hi! Feel free to check out ${campaign.productName} — ${campaign.uspHighlights}. Happy to send photos or answer any questions!${ctaSuffix}`,
+      },
+    };
   }
 
   return {
@@ -354,8 +413,7 @@ function buildCalibratedFallbackScore(
 
 /**
  * Stage 2: Uses Gemini 2.5 Flash (`GEMINI_API_KEY`) with strict 3-tier buying-intent
- * calibration so non-buyers/parts/sellers score < 55 (discarded) and real buyers map
- * accurately to สูงมาก (85-100), สูง (70-84), or กลาง (55-69).
+ * calibration and automatic TH/EN reply drafting.
  */
 export async function scoreSocialPostAndDraftReplies(
   postText: string,
@@ -366,14 +424,37 @@ export async function scoreSocialPostAndDraftReplies(
     return buildCalibratedFallbackScore(postText, campaign);
   }
 
+  const lang = resolveReplyLanguage(postText, campaign);
   const particle = campaign.politeParticle.trim() || "ครับ";
   const googleProvider = createGoogleGenerativeAI({ apiKey });
 
-  try {
-    const { object } = await generateObject({
-      model: googleProvider("gemini-2.5-flash"),
-      schema: LeadScoringResultSchema,
-      prompt: `คุณคือหัวหน้าทีมวิเคราะห์ Buying Intent ของ SellScout สำหรับคัดกรองโพสต์คนอยากซื้อจริงบน Facebook
+  const prompt =
+    lang === "en"
+      ? `You are the lead Buying Intent Analyst at SellScout, filtering Facebook posts to find real ready-to-buy customers.
+
+Seller's Item:
+- Product/Model: ${campaign.productName} (${campaign.category})
+- Key Details / USP: ${campaign.uspHighlights}
+- Target Buyer: ${campaign.icpPersona}
+- Competitors: ${campaign.competitors.join(", ") || "-"}
+- Contact CTA: ${campaign.contactCtaText || "None"}
+
+Facebook Post:
+"""
+${postText}
+"""
+
+Strict Buying-Intent Scoring Rubric:
+- 85-100 ("Very High"): Actively looking to buy / WTB / ISO the main product (${campaign.productName}) directly or cash-ready.
+- 70-84 ("High"): Actively comparing 2-3 models or stating a purchase budget.
+- 55-69 ("Medium"): Asking for general recommendations or advice before buying.
+- 0-40 ("Low — discard"): Seller/dealer ads, spare parts/repair inquiries when selling a whole vehicle, stolen/lost alerts, or casual chatter.
+
+Tasks:
+1. Score intentScore strictly using the rubric above.
+2. Write a 1-sentence English intentSummary explaining what the poster wants to buy.
+3. Draft 3 natural, non-spammy English comment replies (user_review, expert_guru, polite_admin).`
+      : `คุณคือหัวหน้าทีมวิเคราะห์ Buying Intent ของ SellScout สำหรับคัดกรองโพสต์คนอยากซื้อจริงบน Facebook
 
 ข้อมูลสินค้าที่ผู้ขายต้องการขาย:
 - สินค้า/รุ่น: ${campaign.productName} (${campaign.category})
@@ -397,13 +478,19 @@ ${postText}
 งานของคุณ:
 1. ประเมิน intentScore ตามเกณฑ์ด้านบนอย่างเคร่งครัด
 2. สรุปสั้นๆ 1 ประโยคภาษาไทย (intentSummary) ว่าคนโพสต์ต้องการซื้ออะไรแน่
-3. ร่างคอมเมนต์ตอบกลับภาษาไทยธรรมชาติ 3 โทน (user_review, expert_guru, polite_admin ลงท้ายด้วย "${particle}")`,
+3. ร่างคอมเมนต์ตอบกลับภาษาไทยธรรมชาติ 3 โทน (user_review, expert_guru, polite_admin ลงท้ายด้วย "${particle}")`;
+
+  try {
+    const { object } = await generateObject({
+      model: googleProvider("gemini-2.5-flash"),
+      schema: LeadScoringResultSchema,
+      prompt,
     });
 
     return object;
   } catch (err) {
     console.warn(
-      "[SellScout AI] Gemini 2.5 Flash call failed, falling back to calibrated Thai scorer:",
+      "[SellScout AI] Gemini 2.5 Flash call failed, falling back to calibrated scorer:",
       err instanceof Error ? err.message : err,
     );
     return buildCalibratedFallbackScore(postText, campaign);

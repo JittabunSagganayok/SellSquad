@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
+import { formatIntentTierLabel } from "@/lib/i18n";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -176,6 +178,8 @@ function formatThaiTimestamp(iso: string | null): string {
 }
 
 export default function CampaignManagementPage() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const formRef = useRef<HTMLFormElement | null>(null);
 
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
@@ -531,13 +535,19 @@ export default function CampaignManagementPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700">
             <Radar className="h-3.5 w-3.5" />
-            ขายในนามเพจ / ร้านค้า · แบรนด์ · คลินิก · ทีมแอดมิน
+            {isEn
+              ? "Sell as Page / Shop · Brands · Clinics · Teams"
+              : "ขายในนามเพจ / ร้านค้า · แบรนด์ · คลินิก · ทีมแอดมิน"}
           </div>
           <h1 className="mt-2 text-2xl leading-[1.3] font-bold text-slate-900 md:text-3xl">
-            ตั้งค่าการขายในนามเพจ / ร้านค้า
+            {isEn
+              ? "Page / Shop Campaign Setup"
+              : "ตั้งค่าการขายในนามเพจ / ร้านค้า"}
           </h1>
           <p className="font-body mt-1 text-sm text-slate-500">
-            กำหนดข้อมูลสินค้า จุดขายของเพจ โทนแอดมิน และลิงก์กลุ่มเปิด Facebook เพื่อให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE และร่างคอมเมนต์ตอบลูกค้าได้อย่างเป็นมืออาชีพ
+            {isEn
+              ? "Configure your product USPs, buyer persona, brand reply tone, and public Facebook group links for 24/7 watching and AI reply drafting."
+              : "กำหนดข้อมูลสินค้า จุดขายของเพจ โทนแอดมิน และลิงก์กลุ่มเปิด Facebook เพื่อให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE และร่างคอมเมนต์ตอบลูกค้าได้อย่างเป็นมืออาชีพ"}
           </p>
         </div>
 
@@ -733,13 +743,12 @@ export default function CampaignManagementPage() {
                         ).className
                       }`}
                     >
-                      โอกาสซื้อ:{" "}
-                      {
-                        getIntentBadgeMeta(
-                          lead.intentScore,
-                          lead.intentLabelTh,
-                        ).label
-                      }
+                      {isEn ? "Intent:" : "โอกาสซื้อ:"}{" "}
+                      {formatIntentTierLabel(
+                        lead.intentScore,
+                        locale,
+                        lead.intentLabelTh,
+                      )}
                     </span>
                   </div>
                   <p className="font-body mt-1.5 line-clamp-2 text-xs text-slate-800">

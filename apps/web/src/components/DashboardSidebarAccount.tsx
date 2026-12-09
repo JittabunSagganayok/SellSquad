@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageToggle, useLocale } from "@/components/LocaleProvider";
 import {
   Coins,
   CreditCard,
@@ -34,74 +35,95 @@ export interface SidebarMemberSummary {
 
 interface NavItemSpec {
   href: string;
-  label: string;
-  shortLabel: string;
+  labelTh: string;
+  labelEn: string;
+  shortLabelTh: string;
+  shortLabelEn: string;
   icon: typeof LayoutDashboard;
-  tag?: string;
+  tagTh?: string;
+  tagEn?: string;
   tagClass?: string;
   comingSoon?: boolean;
 }
 
 const NAV_SECTIONS: Array<{
-  title?: string;
+  titleTh?: string;
+  titleEn?: string;
   items: NavItemSpec[];
 }> = [
   {
     items: [
       {
         href: "/dashboard",
-        label: "หน้าหลัก",
-        shortLabel: "หน้าหลัก",
+        labelTh: "หน้าหลัก",
+        labelEn: "Overview",
+        shortLabelTh: "หน้าหลัก",
+        shortLabelEn: "Home",
         icon: LayoutDashboard,
       },
     ],
   },
   {
-    title: "ขั้นที่ 1 · เลือกรูปแบบการขาย",
+    titleTh: "ขั้นที่ 1 · เลือกรูปแบบการขาย",
+    titleEn: "Step 1 · Choose Seller Mode",
     items: [
       {
         href: "/dashboard/quick-sell",
-        label: "ขายในนามบุคคล",
-        shortLabel: "ขายในนามบุคคล",
+        labelTh: "ขายในนามบุคคล",
+        labelEn: "Sell as Individual",
+        shortLabelTh: "ขายในนามบุคคล",
+        shortLabelEn: "Individual",
         icon: Tag,
-        tag: "บุคคล",
+        tagTh: "บุคคล",
+        tagEn: "Personal",
         tagClass: "border-teal-200 bg-teal-50 text-teal-700",
       },
       {
         href: "/dashboard/campaigns/new",
-        label: "ขายในนามเพจ / ร้านค้า",
-        shortLabel: "ขายในนามเพจ",
+        labelTh: "ขายในนามเพจ / ร้านค้า",
+        labelEn: "Sell as Page / Shop",
+        shortLabelTh: "ขายในนามเพจ",
+        shortLabelEn: "Page / Shop",
         icon: FolderKanban,
-        tag: "เพจร้าน",
+        tagTh: "เพจร้าน",
+        tagEn: "Page",
         tagClass: "border-sky-200 bg-sky-50 text-sky-700",
       },
     ],
   },
   {
-    title: "ขั้นที่ 2 · ดูคนอยากซื้อและทักขาย",
+    titleTh: "ขั้นที่ 2 · ดูคนอยากซื้อและทักขาย",
+    titleEn: "Step 2 · Buyer Leads & Replies",
     items: [
       {
         href: "/dashboard/leads",
-        label: "รายชื่อคนอยากซื้อ",
-        shortLabel: "คนอยากซื้อ",
+        labelTh: "รายชื่อคนอยากซื้อ",
+        labelEn: "Buyer Leads",
+        shortLabelTh: "คนอยากซื้อ",
+        shortLabelEn: "Leads",
         icon: Inbox,
       },
       {
         href: "/dashboard/video-studio",
-        label: "สตูดิโอคลิป AI",
-        shortLabel: "คลิป AI",
+        labelTh: "สตูดิโอคลิป AI",
+        labelEn: "AI Video Studio",
+        shortLabelTh: "คลิป AI",
+        shortLabelEn: "Video AI",
         icon: Video,
         comingSoon: true,
       },
     ],
   },
   {
-    title: "บัญชีและแพ็กเกจ",
+    titleTh: "บัญชีและแพ็กเกจ",
+    titleEn: "Account & Plans",
     items: [
       {
         href: "/dashboard/billing",
-        label: "แพ็กเกจ & การชำระเงิน",
-        shortLabel: "แพ็กเกจ",
+        labelTh: "แพ็กเกจ & การชำระเงิน",
+        labelEn: "Plans & Billing",
+        shortLabelTh: "แพ็กเกจ",
+        shortLabelEn: "Billing",
         icon: CreditCard,
       },
     ],
@@ -112,19 +134,22 @@ const MOBILE_NAV_ITEMS = NAV_SECTIONS.flatMap((s) => s.items).filter(
   (i) => !i.comingSoon,
 );
 
-function getPlanLabel(tier: string | undefined): {
+function getPlanLabel(
+  tier: string | undefined,
+  isEn: boolean,
+): {
   badge: string;
   toneClass: string;
 } {
   switch (tier) {
     case "personal":
       return {
-        badge: "Starter Search (฿199)",
+        badge: isEn ? "Starter ($6)" : "Starter Search (฿199)",
         toneClass: "bg-teal-50 text-teal-800 border-teal-200",
       };
     case "pro":
       return {
-        badge: "Pro Radar (฿590/ด.)",
+        badge: isEn ? "Pro Radar ($19/mo)" : "Pro Radar (฿590/ด.)",
         toneClass: "bg-sky-50 text-sky-800 border-sky-200",
       };
     case "agency":
@@ -134,13 +159,15 @@ function getPlanLabel(tier: string | undefined): {
       };
     default:
       return {
-        badge: "Free Member (฿0)",
+        badge: isEn ? "Free Member ($0)" : "Free Member (฿0)",
         toneClass: "bg-slate-100 text-slate-700 border-slate-200",
       };
   }
 }
 
 export function DashboardSidebarNav() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const pathname = usePathname();
   const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
 
@@ -151,10 +178,10 @@ export function DashboardSidebarNav() {
   return (
     <nav className="mt-6 space-y-5">
       {NAV_SECTIONS.map((section, sIdx) => (
-        <div key={section.title ?? `sec-${sIdx}`} className="space-y-1">
-          {section.title && (
+        <div key={section.titleTh ?? `sec-${sIdx}`} className="space-y-1">
+          {section.titleTh && (
             <p className="px-3.5 pb-1 text-[11px] font-bold tracking-wide text-slate-400">
-              {section.title}
+              {isEn ? section.titleEn : section.titleTh}
             </p>
           )}
           {section.items.map((item) => {
@@ -188,21 +215,21 @@ export function DashboardSidebarNav() {
                       }`}
                     />
                   )}
-                  {item.label}
+                  {isEn ? item.labelEn : item.labelTh}
                 </span>
-                {item.tag && (
+                {item.tagTh && (
                   <span
                     className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                       item.tagClass ??
                       "border-teal-200 bg-teal-50 text-teal-700"
                     }`}
                   >
-                    {item.tag}
+                    {isEn ? item.tagEn : item.tagTh}
                   </span>
                 )}
                 {item.comingSoon && (
                   <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                    เร็วๆ นี้
+                    {isEn ? "Soon" : "เร็วๆ นี้"}
                   </span>
                 )}
               </Link>
@@ -215,6 +242,8 @@ export function DashboardSidebarNav() {
 }
 
 export function DashboardMobileNav() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const pathname = usePathname();
   const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
 
@@ -250,7 +279,7 @@ export function DashboardMobileNav() {
             ) : (
               <Icon className="h-3.5 w-3.5" />
             )}
-            {item.shortLabel}
+            {isEn ? item.shortLabelEn : item.shortLabelTh}
           </Link>
         );
       })}
@@ -269,17 +298,22 @@ export function DashboardSidebarAccount({
   scansRemaining: number;
   scansMax: number;
 }) {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
 
   const planTier = workspace?.planTier ?? "free_trial";
-  const planMeta = getPlanLabel(planTier);
+  const planMeta = getPlanLabel(planTier, isEn);
   const formattedExpiry = workspace?.passExpiresAt
-    ? new Date(workspace.passExpiresAt).toLocaleDateString("th-TH", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
+    ? new Date(workspace.passExpiresAt).toLocaleDateString(
+        isEn ? "en-US" : "th-TH",
+        {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        },
+      )
     : null;
 
   async function handleSignOut() {
@@ -295,12 +329,19 @@ export function DashboardSidebarAccount({
 
   return (
     <div className="space-y-3">
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[11px] font-semibold text-slate-400">
+          {isEn ? "Language" : "ภาษา / Language"}
+        </span>
+        <LanguageToggle compact />
+      </div>
+
       {/* Live Plan & Scan Quota / Pass Expiry Card */}
       <div className="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 to-indigo-50/90 p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900">
             <ShieldCheck className="h-4 w-4 text-sky-600" />
-            แพ็กเกจปัจจุบัน
+            {isEn ? "Current Plan" : "แพ็กเกจปัจจุบัน"}
           </span>
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${planMeta.toneClass}`}
@@ -311,26 +352,30 @@ export function DashboardSidebarAccount({
 
         {planTier === "free_trial" ? (
           <p className="mt-2 text-xs font-medium text-slate-700">
-            โควตาสแกนสดฟรีเหลือ{" "}
+            {isEn ? "Free trial searches left:" : "โควตาสแกนสดฟรีเหลือ"}{" "}
             <strong className="tabular-nums text-sky-700">
               {scansRemaining}/{scansMax}
             </strong>{" "}
-            ครั้ง
+            {isEn ? "" : "ครั้ง"}
           </p>
         ) : planTier === "personal" ? (
           <p className="mt-2 text-xs font-medium text-slate-700">
             {formattedExpiry
-              ? `ใช้งานได้ถึง ${formattedExpiry} · รีเซ็ตค้นหาทุก 5 ชม.`
-              : "ตั๋ว 30 วัน · ค้นหา 10 ครั้ง / รีเซ็ตทุก 5 ชม."}
+              ? isEn
+                ? `Active until ${formattedExpiry} · 5h reset`
+                : `ใช้งานได้ถึง ${formattedExpiry} · รีเซ็ตค้นหาทุก 5 ชม.`
+              : isEn
+                ? "30-day pass · 10 searches / 5h reset"
+                : "ตั๋ว 30 วัน · ค้นหา 10 ครั้ง / รีเซ็ตทุก 5 ชม."}
           </p>
         ) : (
           <p className="mt-2 flex items-center justify-between text-xs font-medium text-slate-700">
             <span className="inline-flex items-center gap-1">
               <Coins className="h-3.5 w-3.5 text-indigo-600" />
-              เครดิตคลิป AI:
+              {isEn ? "Video Credits:" : "เครดิตคลิป AI:"}
             </span>
             <strong className="tabular-nums text-indigo-700">
-              {workspace?.creditBalance ?? 0} เครดิต
+              {workspace?.creditBalance ?? 0} {isEn ? "cr" : "เครดิต"}
             </strong>
           </p>
         )}
@@ -340,8 +385,12 @@ export function DashboardSidebarAccount({
           className="mt-3 block w-full rounded-xl bg-white py-2 text-center text-xs font-bold text-sky-700 shadow-2xs transition hover:bg-sky-50"
         >
           {planTier === "free_trial"
-            ? "อัปเกรดแพ็กเกจ (เริ่ม ฿199)"
-            : "จัดการแพ็กเกจ / ต่ออายุ"}
+            ? isEn
+              ? "Upgrade Plan (from $6)"
+              : "อัปเกรดแพ็กเกจ (เริ่ม ฿199)"
+            : isEn
+              ? "Manage Plan / Billing"
+              : "จัดการแพ็กเกจ / ต่ออายุ"}
         </Link>
       </div>
 
@@ -374,7 +423,7 @@ export function DashboardSidebarAccount({
 
           {workspace && (
             <p className="mt-2 truncate rounded-lg bg-slate-50 px-2.5 py-1 text-[10px] font-medium text-slate-500">
-              พื้นที่ทำงาน: {workspace.name}
+              {isEn ? "Workspace:" : "พื้นที่ทำงาน:"} {workspace.name}
             </p>
           )}
 
@@ -389,7 +438,13 @@ export function DashboardSidebarAccount({
             ) : (
               <LogOut className="h-3.5 w-3.5" />
             )}
-            {signingOut ? "กำลังออกจากระบบ..." : "ออกจากระบบ"}
+            {signingOut
+              ? isEn
+                ? "Signing out..."
+                : "กำลังออกจากระบบ..."
+              : isEn
+                ? "Sign Out"
+                : "ออกจากระบบ"}
           </button>
         </div>
       ) : (
@@ -398,7 +453,7 @@ export function DashboardSidebarAccount({
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
         >
           <LogIn className="h-4 w-4" />
-          เข้าสู่ระบบสมาชิก
+          {isEn ? "Sign In" : "เข้าสู่ระบบสมาชิก"}
         </Link>
       )}
     </div>

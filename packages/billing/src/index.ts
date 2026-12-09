@@ -32,25 +32,29 @@ export async function createPromptPayTopupCheckout(params: {
   workspaceId: string;
   customerEmail?: string;
   packId: CreditTopupPack["id"];
+  locale?: "th" | "en";
   successUrl: string;
   cancelUrl: string;
 }): Promise<{ checkoutUrl: string }> {
   const stripe = getStripeClient();
   const pack = CREDIT_TOPUP_PACKS[params.packId];
+  const isEn = params.locale === "en";
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
-    payment_method_types: ["promptpay", "card"],
+    payment_method_types: isEn ? ["card"] : ["promptpay", "card"],
     customer_email: params.customerEmail,
     line_items: [
       {
         quantity: 1,
         price_data: {
-          currency: "thb",
-          unit_amount: pack.priceThb * 100,
+          currency: isEn ? "usd" : "thb",
+          unit_amount: (isEn ? pack.priceUsd : pack.priceThb) * 100,
           product_data: {
-            name: `SellScout — ${pack.nameTh}`,
-            description: `เติมเครดิตสร้างคลิปรีวิวสินค้า AI จำนวน ${pack.credits} เครดิต (เครดิตไม่มีวันหมดอายุ)`,
+            name: isEn ? `SellScout — ${pack.nameEn}` : `SellScout — ${pack.nameTh}`,
+            description: isEn
+              ? `Top up ${pack.credits} AI video studio credits (never expire)`
+              : `เติมเครดิตสร้างคลิปรีวิวสินค้า AI จำนวน ${pack.credits} เครดิต (เครดิตไม่มีวันหมดอายุ)`,
           },
         },
       },
@@ -81,26 +85,34 @@ export async function createPlanSubscriptionCheckout(params: {
   workspaceId: string;
   customerEmail?: string;
   tier: SellSquadPlanSpec["tier"];
+  locale?: "th" | "en";
   successUrl: string;
   cancelUrl: string;
 }): Promise<{ checkoutUrl: string }> {
   const stripe = getStripeClient();
   const plan = SELLSQUAD_PLANS[params.tier];
+  const isEn = params.locale === "en";
+  const currency = isEn ? "usd" : "thb";
+  const unitAmount = (isEn ? plan.priceUsd : plan.priceThb) * 100;
 
   if (plan.billingMode === "one_time_30d") {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
-      payment_method_types: ["promptpay", "card"],
+      payment_method_types: isEn ? ["card"] : ["promptpay", "card"],
       customer_email: params.customerEmail,
       line_items: [
         {
           quantity: 1,
           price_data: {
-            currency: "thb",
-            unit_amount: plan.priceThb * 100,
+            currency,
+            unit_amount: unitAmount,
             product_data: {
-              name: `SellScout — ${plan.nameTh} (ตั๋ว 30 วัน)`,
-              description: `${plan.taglineTh} · ยกเลิกได้เสมอ`,
+              name: isEn
+                ? `SellScout — ${plan.nameEn} (30-Day Pass)`
+                : `SellScout — ${plan.nameTh} (ตั๋ว 30 วัน)`,
+              description: isEn
+                ? `${plan.taglineEn} · Cancel anytime`
+                : `${plan.taglineTh} · ยกเลิกได้เสมอ`,
             },
           },
         },
@@ -115,7 +127,11 @@ export async function createPlanSubscriptionCheckout(params: {
     });
 
     if (!session.url) {
-      throw new Error("ไม่สามารถสร้างลิงก์สแกน QR PromptPay ได้");
+      throw new Error(
+        isEn
+          ? "Unable to create Stripe checkout session"
+          : "ไม่สามารถสร้างลิงก์สแกน QR PromptPay ได้",
+      );
     }
     return { checkoutUrl: session.url };
   }
@@ -128,12 +144,14 @@ export async function createPlanSubscriptionCheckout(params: {
       {
         quantity: 1,
         price_data: {
-          currency: "thb",
+          currency,
           recurring: { interval: "month" },
-          unit_amount: plan.priceThb * 100,
+          unit_amount: unitAmount,
           product_data: {
-            name: `SellScout — แพ็กเกจ ${plan.nameTh}`,
-            description: `${plan.taglineTh} (พร้อมเครดิตคลิป AI ${plan.includedMonthlyCredits} เครดิต/เดือน)`,
+            name: isEn
+              ? `SellScout — ${plan.nameEn}`
+              : `SellScout — แพ็กเกจ ${plan.nameTh}`,
+            description: isEn ? plan.taglineEn : plan.taglineTh,
           },
         },
       },

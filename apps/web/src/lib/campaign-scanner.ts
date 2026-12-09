@@ -356,9 +356,32 @@ export function buildFacebookBuyerQueries(params: {
   keyword: string;
   productName?: string;
   category?: string;
+  locale?: "th" | "en";
 }): string[] {
   const clean = params.keyword.trim();
   const contextText = `${params.productName ?? ""} ${params.category ?? ""} ${clean}`;
+  const hasThai = /[\u0E00-\u0E7F]/.test(contextText);
+
+  // For US/EU English campaigns (or English UI locale without Thai text), query English buyer intent phrases
+  if (params.locale === "en" || !hasThai) {
+    if (isVehicleKeywordContext(contextText)) {
+      return hasThai
+        ? [
+            `${clean} ตามหารถ`,
+            `${clean} ซื้อรุ่นไหนดี`,
+            `${clean} looking to buy`,
+          ]
+        : [
+            `${clean} looking to buy`,
+            `${clean} want to buy`,
+            `${clean} recommend`,
+          ];
+    }
+
+    return hasThai
+      ? [`${clean} ตามหา`, `${clean} ตั้งรับ`, `${clean} looking for`]
+      : [`${clean} looking for`, `${clean} want to buy`, `${clean} recommend`];
+  }
 
   if (isVehicleKeywordContext(contextText)) {
     return [

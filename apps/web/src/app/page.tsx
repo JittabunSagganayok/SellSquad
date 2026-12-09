@@ -29,9 +29,16 @@ import {
   Star,
   Video,
 } from "lucide-react";
+import { LOCALE_COOKIE_NAME, normalizeLocale } from "@/lib/i18n";
+import { cookies } from "next/headers";
 import Link from "next/link";
 
-export default function LandingPage() {
+export const dynamic = "force-dynamic";
+
+export default async function LandingPage() {
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+  const isEn = locale === "en";
   const plans = Object.values(SELLSQUAD_PLANS);
   const topups = Object.values(CREDIT_TOPUP_PACKS);
 
@@ -60,19 +67,19 @@ export default function LandingPage() {
               href="#try-scan"
               className="font-semibold text-emerald-700 transition hover:text-emerald-800"
             >
-              ทดลองสแกนฟรี
+              {isEn ? "Try Live Search" : "ทดลองสแกนฟรี"}
             </a>
             <a href="#squad" className="transition hover:text-slate-900">
-              ฟีเจอร์หลัก
+              {isEn ? "Features" : "ฟีเจอร์หลัก"}
             </a>
             <a href="#pricing" className="transition hover:text-slate-900">
-              แพ็กเกจราคา
+              {isEn ? "Pricing" : "แพ็กเกจราคา"}
             </a>
             <Link
               href="/dashboard"
               className="font-semibold transition hover:text-sky-600"
             >
-              เปิด Dashboard
+              {isEn ? "Dashboard" : "เปิด Dashboard"}
             </Link>
           </nav>
 
@@ -92,7 +99,7 @@ export default function LandingPage() {
         <DetectiveHeroMascot />
 
         <h1 className="mx-auto max-w-4xl text-4xl leading-[1.35] font-bold tracking-tight text-slate-900 sm:text-5xl md:text-6xl md:leading-[1.32]">
-          ส่องหาลูกค้าพร้อมซื้อจาก{" "}
+          {isEn ? "Find Ready-to-Buy Leads on " : "ส่องหาลูกค้าพร้อมซื้อจาก "}
           <span className="relative inline-block whitespace-nowrap">
             <span className="hot-text-gradient font-extrabold">
               Social Media
@@ -119,17 +126,31 @@ export default function LandingPage() {
           </span>
           <span className="mt-2 block">
             <span className="primary-text-gradient whitespace-nowrap font-extrabold">
-              แบบอัตโนมัติ
+              {isEn ? "Automatically" : "แบบอัตโนมัติ"}
             </span>
           </span>
         </h1>
 
         <p className="font-body mx-auto mt-7 max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
-          ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ให้น้องนักสืบ{" "}
-          <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
-          ช่วยค้นหาและเฝ้ารอโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ทันที พร้อม{" "}
-          <strong className="font-semibold text-slate-800">AI ร่างคำตอบภาษาไทย</strong>{" "}
-          ให้คุณกดคัดลอกไปปิดการขายได้ไวกว่าใครในเว็บเดียว
+          {isEn ? (
+            <>
+              Stop manually scrolling Facebook groups all day. Let{" "}
+              <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
+              find active buyers, watch public groups 24/7, and draft{" "}
+              <strong className="font-semibold text-slate-800">
+                natural AI replies
+              </strong>{" "}
+              so you close deals first.
+            </>
+          ) : (
+            <>
+              ไม่ต้องนั่งไถกลุ่ม Facebook เองทั้งวัน ให้น้องนักสืบ{" "}
+              <strong className="font-semibold text-slate-800">SellScout</strong>{" "}
+              ช่วยค้นหาและเฝ้ารอโพสต์คนอยากซื้อ เด้งแจ้งเตือนเข้า LINE ทันที พร้อม{" "}
+              <strong className="font-semibold text-slate-800">AI ร่างคำตอบภาษาไทย</strong>{" "}
+              ให้คุณกดคัดลอกไปปิดการขายได้ไวกว่าใครในเว็บเดียว
+            </>
+          )}
         </p>
 
         {/* Authentic Social Media Platform Logos Showcase */}
@@ -140,7 +161,9 @@ export default function LandingPage() {
             href="#try-scan"
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-105 sm:w-auto"
           >
-            ทดลองสแกนหาคนซื้อฟรี (3 ครั้ง)
+            {isEn
+              ? "Try 3 Free Live Searches"
+              : "ทดลองสแกนหาคนซื้อฟรี (3 ครั้ง)"}
             <ArrowRight className="h-4 w-4" />
           </a>
 
@@ -149,12 +172,14 @@ export default function LandingPage() {
             className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl border border-emerald-200 bg-white px-6 py-3.5 text-base font-semibold text-slate-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 sm:w-auto"
           >
             <LineLogo className="h-6 w-6 shrink-0" />
-            สมัครสมาชิกด้วย LINE
+            {isEn ? "Sign Up Free" : "สมัครสมาชิกด้วย LINE"}
           </Link>
         </div>
 
         <p className="mt-4 text-sm font-medium text-teal-600">
-          รองรับทั้งการขายในนามบุคคล และขายในนามเพจ / ร้านค้า (เริ่มต้น ฿199 หรือเฝ้าโพสต์แจ้งเตือน LINE ฿590/ด.)
+          {isEn
+            ? "Built for both Individual Sellers & Shop Pages (Start at $6 / 30 days or $19/mo)"
+            : "รองรับทั้งการขายในนามบุคคล และขายในนามเพจ / ร้านค้า (เริ่มต้น ฿199 หรือเฝ้าโพสต์แจ้งเตือน LINE ฿590/ด.)"}
         </p>
 
         {/* Social proof bar */}
@@ -415,11 +440,24 @@ export default function LandingPage() {
               SIMPLE PRICING FOR EVERYONE
             </p>
             <h2 className="mt-2 text-3xl leading-[1.3] font-bold text-slate-900 md:text-5xl">
-              เริ่มต้นเบาๆ ได้ทุกคน{" "}
-              <span className="primary-text-gradient">คุ้มตั้งแต่ชิ้นแรกที่ขายออก</span>
+              {isEn ? (
+                <>
+                  Simple Pricing{" "}
+                  <span className="primary-text-gradient">
+                    Pays Off On Your First Sale
+                  </span>
+                </>
+              ) : (
+                <>
+                  เริ่มต้นเบาๆ ได้ทุกคน{" "}
+                  <span className="primary-text-gradient">คุ้มตั้งแต่ชิ้นแรกที่ขายออก</span>
+                </>
+              )}
             </h2>
             <p className="font-body mt-4 text-lg text-slate-500">
-              เริ่มจากโหมดกดค้นหาโพสต์คนซื้อเองเบาๆ หรืออัปเกรดให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE พร้อมร่างตอบคอมเมนต์และเฝ้ากลุ่มเปิด Facebook อัตโนมัติ
+              {isEn
+                ? "Start with on-demand buyer search or upgrade for 24/7 public Facebook group watching and AI reply drafting."
+                : "เริ่มจากโหมดกดค้นหาโพสต์คนซื้อเองเบาๆ หรืออัปเกรดให้ระบบเฝ้ารอโพสต์ แจ้งเตือนทาง LINE พร้อมร่างตอบคอมเมนต์และเฝ้ากลุ่มเปิด Facebook อัตโนมัติ"}
             </p>
           </div>
 
@@ -428,21 +466,23 @@ export default function LandingPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                  ฿0 · สำหรับสมาชิกใหม่
+                  {isEn ? "$0 · New Members" : "฿0 · สำหรับสมาชิกใหม่"}
                 </span>
                 <span className="text-sm font-bold text-slate-900">
-                  {FREE_TRIAL_PLAN.nameTh}
+                  {isEn ? FREE_TRIAL_PLAN.nameEn : FREE_TRIAL_PLAN.nameTh}
                 </span>
               </div>
               <p className="font-body mt-1 text-xs text-slate-600">
-                กดค้นหาโพสต์คนต้องการซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (เปิดดูโพสต์จริงและลิงก์ต้นทาง 2 รายการแรก/ครั้ง ไม่ต้องผูกบัตร)
+                {isEn
+                  ? FREE_TRIAL_PLAN.taglineEn
+                  : "กดค้นหาโพสต์คนต้องการซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (เปิดดูโพสต์จริงและลิงก์ต้นทาง 2 รายการแรก/ครั้ง ไม่ต้องผูกบัตร)"}
               </p>
             </div>
             <a
               href="#try-scan"
               className="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
             >
-              ขึ้นไปลองสแกนฟรีด้านบน ↑
+              {isEn ? "Try Live Search Above ↑" : "ขึ้นไปลองสแกนฟรีด้านบน ↑"}
             </a>
           </div>
 
@@ -459,36 +499,40 @@ export default function LandingPage() {
                 {plan.popular && (
                   <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
                     <Crown className="h-3.5 w-3.5" />
-                    คุ้มที่สุด · ทั้งนามบุคคล &amp; เพจร้าน
+                    {isEn
+                      ? "Best Value · Individual & Page"
+                      : "คุ้มที่สุด · ทั้งนามบุคคล & เพจร้าน"}
                   </span>
                 )}
 
                 <div>
                   <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
-                    {plan.segmentBadgeTh}
+                    {isEn ? plan.segmentBadgeEn : plan.segmentBadgeTh}
                   </span>
 
                   <h3 className="mt-3 text-xl font-bold text-slate-900">
-                    {plan.nameTh}
+                    {isEn ? plan.nameEn : plan.nameTh}
                   </h3>
                   <p className="font-body mt-1.5 text-sm text-slate-500">
-                    {plan.taglineTh}
+                    {isEn ? plan.taglineEn : plan.taglineTh}
                   </p>
 
                   <div className="mt-6 flex items-baseline gap-1.5">
                     <span className="text-4xl font-extrabold tracking-tight text-slate-900">
-                      ฿{plan.priceThb.toLocaleString()}
+                      {isEn
+                        ? `$${plan.priceUsd.toLocaleString()}`
+                        : `฿${plan.priceThb.toLocaleString()}`}
                     </span>
                     <span className="text-sm font-medium text-slate-500">
-                      {plan.periodLabelTh}
+                      {isEn ? plan.periodLabelEn : plan.periodLabelTh}
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-teal-700">
-                    {plan.billingSubnoteTh}
+                    {isEn ? plan.billingSubnoteEn : plan.billingSubnoteTh}
                   </p>
 
                   <ul className="mt-5 space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700">
-                    {plan.featuresTh.map((feat) => (
+                    {(isEn ? plan.featuresEn : plan.featuresTh).map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
                         <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600">
                           <Check className="h-3.5 w-3.5" />
@@ -509,7 +553,7 @@ export default function LandingPage() {
                         : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100"
                   }`}
                 >
-                  {plan.ctaLabelTh}
+                  {isEn ? plan.ctaLabelEn : plan.ctaLabelTh}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
