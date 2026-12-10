@@ -84,22 +84,42 @@ const THAI_SELLER_SPAM_PATTERNS: RegExp[] = [
   /s\.shopee\.co\.th/i,
   /vt\.tiktok\.com/i,
   /พิกัดหน้าโปรไฟล์/i,
+  // Fake "ตามหา" hooks actually written by sellers
+  /(?:ใคร|ท่านไหน|สำหรับคน(?:ที่)?)(?:กำลัง)?ตามหา/i,
+  /ตามหา(?:เนื้อคู่|เจ้าของใหม่|บ้านใหม่|คน(?:รับไป)?ดูแลต่อ)/i,
+  /รุ่นที่(?:ทุก)?คนตามหา|ที่หลายคนตามหา|ตามหาเยอะมาก/i,
+  // Influencer / KOL / UGC / Job recruitment (often uses "ตามหา" + "Budget")
+  /(?:ตามหา|หา)\s*(?:kol|influencer|ugc|creator|อินฟลู|นักรีวิว|นางแบบ|นายแบบ|แอดมินเพจ|พนักงาน)/i,
+  /(?:\bbudget\b|บัดเจ็ท)\s*[:\-]?\s*\d+\s*บาท\/(?:คลิป|โพสต์|วัน|งาน)/i,
+  /เอนเกจ(?:หลัก)?\s*\d+|ยอดฟอล|ขอคนกล้องชัด.{0,20}ส่งงานไว/i,
+  // Pawnshops & commercial "รับซื้อ" dealers (wholesale buyers/pawns, not retail customers)
+  /รับซื้อ\s*[|\/\-]\s*(?:จำนำ|แลกเปลี่ยน|ขาย|ฝากขาย|เทิร์น)/i,
+  /รับซื้อ(?:นาฬิกา|มือถือ|รถ|แบรนด์เนม|ทุกแบรนด์|ไม่อั้น).{0,50}(?:ให้ราคาสูง|จ่ายสดทันที|ประเมินราคา)/i,
+  /ส่งรูป.{0,30}ประเมินราคา(?:ก่อน)?(?:ได้)?ฟรี/i,
   // Car dealer, salesperson & secondhand seller listings (selling, NOT buying!)
-  /ฟรีดาวน์|ออกรถเพียง|ใช้เงินออกรถ\s*\d|ผ่อนเริ่มต้น|ผ่อนเดือนละ|จัดไฟแนนซ์ครบวงจร/i,
+  /ฟรีดาวน์|ออกรถเพียง|ออกรถ\s*0\s*บาท|ใช้เงินออกรถ\s*\d|ผ่อนเริ่มต้น|ผ่อนเดือนละ|จัดไฟแนนซ์ครบวงจร/i,
   /รับจองออนไลน์|เช็กโปรและสต๊อก|แคมเปญดี\s*\|?\s*รถพร้อม/i,
   /รับซื้อรถยนต์ทุกรุ่น|รับซื้อรถมือสอง\s*ให้ราคาสูง|โชว์รูมซื้อ[\s/-]*ขาย|ศูนย์จำหน่ายรถ/i,
   /ขออนุญาต(แอดมิน)?\s*(ขาย|ปล่อย|ส่งต่อ)|ตั้งขาย|ขายด่วน(ครับ|ค่ะ)?|เล่มพร้อมโอน|ไมล์แท้\s*ประวัติศูนย์/i,
+  /(?:ขออนุญาต)?ฝาก(?:ร้าน|ขาย|หน่อย)?(?:ครับ|ค่ะ)?\s*(?:like new|มือ\s*\d|สภาพนางฟ้า|ของใหม่)/i,
   /ด่วน\s*ปรับราคา|ปรับลดราคา|ลดราคาพิเศษ|เจ้าของขายเอง\s*(?:ครับ|ค่ะ|นะ)|ไม่มีชน\s*ไม่มีอุบัติเหตุ|รถสีเดิมทั้งคัน/i,
-  /(?:^|[—|\s])ขาย\s+(?:honda|toyota|mazda|isuzu|civic|city|hrv|hr-v|crv|rolex|นาฬิกา|รถยนต์|รถบ้าน|กระเป๋า)/i,
-  /พิกัดอู่|พร้อมจูน\s*rom|นัดรับ\s*ที่ร้าน/i,
+  /(?:^|[—|\s])ขาย\s+(?:honda|toyota|mazda|isuzu|civic|city|hrv|hr-v|crv|rolex|iphone|macbook|นาฬิกา|รถยนต์|รถบ้าน|กระเป๋า|กล้อง)/i,
+  // Thai marketplace seller spec + price patterns (often omit the word "ขาย")
+  /(?<!ขอ)(?<!หา)(?<!งบ)(?<!ตั้ง)\s*ราคา(?:ขาย|พิเศษ)?\s*[:\-]?\s*[\d,]{3,}\s*บาท(?!\s*(?:ลงมา|พอมี|แนะนำ))/i,
+  /เปิดค่าตัว|ปล่อยต่อ\s*[\d,]{3,}|ส่งต่อ\s*[\d,]{3,}|สภาพนางฟ้า.{0,40}รวมส่ง/i,
+  /(?:อปก\.?|อุปกรณ์)\s*[:.]?\s*(?:ครบ|กล่อง)|กล่องนอก\s*กล่องใน/i,
+  /สุขภาพแบต\s*\d{2,3}\s*%.{0,60}(?:ศูนย์ไทย|อีมี่ตรง|ไม่เคยแกะ|จอสวย|ราคา)/i,
+  /full\s*set.{0,40}(?:ปี\s*\d+|ใบไทย|สภาพ(?:สวย|กริบ)|nos)/i,
+  /พิกัดอู่|พร้อมจูน\s*rom|นัดรับ(?:ได้)?\s*ที่ร้าน/i,
   /(?:☎️|📞|โทร\.?|tel\.?)\s*[:.]?\s*0[689]\d[-\s]?\d{3}[-\s]?\d{3,4}\s*(?:เซลล์|คุณ|ร้าน|สาขา)/i,
   // Lost / stolen / missing items & crime alerts (NOT buying!)
   /ถูกขโมย|โดนขโมย|ของหาย|ตามหาของหาย|ทำหาย|หล่นหาย|หายไปตั้งแต่|ลักทรัพย์|แจ้งความ|มีรางวัลนำจับ|พบเห็นแจ้ง|เบาะแส/i,
   /ขอความช่วยเหลือหน่อย(?:ครับ|ค่ะ).{0,60}(?:ตามหา|หาย|ขโมย)/i,
-  // Counterfeit / replica listings
-  /ก็อปเกรด|เกรดมิลเลอร์|งานมิลเลอร์|ก๊อปเกรด/i,
+  // Counterfeit / replica / custom-build watch listings
+  /ก็อปเกรด|เกรดมิลเลอร์|งานมิลเลอร์|ก๊อปเกรด|งานประกอบ|เครื่อง\s*(?:2824|7750)|eta\s*2824/i,
   // English seller / dealer / stolen / replica spam patterns (for US/EU Facebook posts)
-  /\b(?:for sale|dm to order|pm for price|in stock|free shipping|link in bio|check out my shop|wts|selling my)\b/i,
+  /\b(?:for sale|dm to order|pm for price|in stock|free shipping|link in bio|check out my shop|wts|selling my|fs\/ft|available now|immaculate condition|box and papers|dm to buy|message to purchase|asking\s*\$[\d,]+)\b/i,
+  /\blooking for a new (?:home|owner|loving home)\b/i,
   /\b(?:stolen|missing watch|reward if found|superclone|replica watch)\b/i,
 ];
 
@@ -111,18 +131,18 @@ const VEHICLE_PARTS_OR_REPAIR_REGEX =
 
 // Positive buyer-intent patterns categorized into 3 calibrated tiers
 const VERY_HIGH_INTENT_PATTERNS: RegExp[] = [
-  /ตามหา(?!เซลล์)/i,
-  /ตั้งรับ/i,
-  /หาซื้อ/i,
+  /(?<!ใคร|ใครกำลัง|ทุกคน|หลายคน)ตามหา(?!เซลล์|เนื้อคู่|เจ้าของใหม่|บ้านใหม่|คนดูแลต่อ|คนรับไปดูแล)/i,
+  /(?<!ร้าน)ตั้งรับ(?!ซื้อทุก)/i,
+  /(?<!ไม่ต้องไป|ไป)หาซื้อ(?!ได้(?:ที่|ตาม))/i,
   /ต้องการซื้อ/i,
-  /อยากซื้อ/i,
+  /(?<!คน)อยากซื้อ/i,
   /หารถบ้าน|หารถมือสอง|หามือสอง/i,
   /หารถ.*เจ้าของขายเอง|ขอเจ้าของขายเอง|อยากได้.*เจ้าของขายเอง/i,
   /พร้อมจบ(สด)?|พร้อมโอน|ซื้อสด/i,
   /(?:ใคร|ท่านไหน)(?:มี|อยาก|ต้องการ)?ปล่อย/i,
   /ใครขายบ้าง/i,
   /\b(?:looking to buy|want to buy|wtb|anyone selling|where can i buy|ready to buy|cash ready)\b/i,
-  /\biso\b/i,
+  /(?:^|[\s|—\[(])iso(?:\s*[:\-\/]\s*|\s+(?!\d{3,5}\b|standard\b)[a-z])/i,
 ];
 
 const HIGH_INTENT_PATTERNS: RegExp[] = [
@@ -133,7 +153,7 @@ const HIGH_INTENT_PATTERNS: RegExp[] = [
   /ลังเล\s*\d?\s*รุ่น|กำลังตัดสินใจซื้อ|กำลังจะซื้อ|กำลังหารถ/i,
   /ซื้อที่ไหนดี|ซื้อร้านไหนดี|คลินิกไหนดี|ชี้เป้า/i,
   /ตามหาเซลล์/i,
-  /\b(?:looking for|searching for|which one should i|worth buying|budget|under\s*\$\d+)\b/i,
+  /\b(?:looking for(?!\s+a\s+new\s+(?:home|owner))|searching for|which one should i|worth buying|budget(?:ed)?\s+(?:of|around|under)|under\s*\$\d+)\b/i,
 ];
 
 const MEDIUM_INTENT_PATTERNS: RegExp[] = [
@@ -141,7 +161,7 @@ const MEDIUM_INTENT_PATTERNS: RegExp[] = [
   /แนะนำหน่อย|ช่วยแนะนำ|ขอคำแนะนำ|มีใครแนะนำ|มีตัวไหนแนะนำ|แนะนำ.+หน่อย(?:ครับ|ค่ะ|คะ)/i,
   /น่าซื้อไหม|น่าใช้ไหม|คุ้มไหม/i,
   /ใช้อะไรดี|ที่ไหนดี|แก้ยังไงดี/i,
-  /\b(?:any recommendations|recommend|advice on|should i get|thoughts on)\b/i,
+  /\b(?:any recommendations|can anyone recommend|anyone recommend|looking for recommendations?|what do you recommend|should i get|thoughts on buying)\b/i,
 ];
 
 /**
@@ -448,7 +468,7 @@ Strict Buying-Intent Scoring Rubric:
 - 85-100 ("Very High"): Actively looking to buy / WTB / ISO the main product (${campaign.productName}) directly or cash-ready.
 - 70-84 ("High"): Actively comparing 2-3 models or stating a purchase budget.
 - 55-69 ("Medium"): Asking for general recommendations or advice before buying.
-- 0-40 ("Low — discard"): Seller/dealer ads, spare parts/repair inquiries when selling a whole vehicle, stolen/lost alerts, or casual chatter.
+- 0-40 ("Low — discard"): Seller/dealer ads, WTS/for-sale listings, pawnshops offering cash-for-watches/items, influencer/KOL hiring posts, spare parts/repair inquiries when selling a whole vehicle, stolen/lost alerts, or casual chatter.
 
 Tasks:
 1. Score intentScore strictly using the rubric above.
@@ -473,7 +493,7 @@ ${postText}
 - 85 ถึง 100 (ระดับ "สูงมาก"): คนโพสต์ประกาศ "ตามหา / ตั้งรับ / หาซื้อ" ตัวสินค้าหลัก (${campaign.productName}) โดยตรง หรือระบุงบพร้อมจบ/พร้อมโอน/หาเจ้าของขายเอง
 - 70 ถึง 84 (ระดับ "สูง"): คนโพสต์กำลังจะซื้อสินค้าหลักจริง มีงบระบุ หรือกำลังเปรียบเทียบ 2-3 รุ่นเพื่อตัดสินใจซื้อ (เช่น รุ่น A กับ รุ่น B ซื้อตัวไหนดี)
 - 55 ถึง 69 (ระดับ "กลาง"): คนโพสต์ขอคำแนะนำกว้างๆ ถามรีวิวว่าน่าซื้อไหม หรือบ่นปัญหาที่สินค้านี้แก้ได้แต่ยังไม่ได้ระบุว่าจะซื้อทันที
-- 0 ถึง 40 (ระดับ "ต่ำ — ต้องคัดทิ้ง"): โพสต์คนขาย/เซลล์/เต็นท์รถมาโพสต์ขายเอง, โพสต์ถามหา "อะไหล่/ล้อ/ยาง/เกียร์/ของแต่ง/อู่ซ่อม" ในขณะที่ผู้ขายต้องการขายรถทั้งคัน, หรือโพสต์คุยเล่น/ข่าวทั่วไปที่ไม่ได้จะซื้อสินค้าหลัก
+- 0 ถึง 40 (ระดับ "ต่ำ — ต้องคัดทิ้ง"): โพสต์คนขาย/เซลล์/เต็นท์รถมาโพสต์ขายเอง (หรือเขียนว่า "ใครตามหา/ตามหาเนื้อคู่"), ร้านรับซื้อ-จำนำสินค้า, โพสต์จ้าง KOL/Influencer/UGC, โพสต์ถามหา "อะไหล่/ล้อ/ยาง/เกียร์/ของแต่ง/อู่ซ่อม" ในขณะที่ผู้ขายต้องการขายรถทั้งคัน, หรือโพสต์คุยเล่น/ของหาย/ข่าวทั่วไปที่ไม่ได้จะซื้อสินค้าหลัก
 
 งานของคุณ:
 1. ประเมิน intentScore ตามเกณฑ์ด้านบนอย่างเคร่งครัด

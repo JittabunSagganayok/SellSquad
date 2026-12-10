@@ -1,7 +1,3 @@
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { promisify } from "node:util";
 import {
   getBuyerIntentTier,
   isVehicleKeywordContext,
@@ -15,9 +11,11 @@ import { LOCALE_COOKIE_NAME, type Locale, normalizeLocale } from "@/lib/i18n";
 import {
   buildFacebookBuyerQueries,
   canonicalizeSocialPostUrl,
-  isFacebookPostPermalink,
   isPostWithinMaxAgeDays,
   MIN_QUALIFIED_BUYER_SCORE,
+  normalizeBuyerSearchTerm,
+  prepareCandidatePostForFilter,
+  runSingleFacebookGroupOpenSerpQuery,
 } from "@/lib/campaign-scanner";
 import {
   CampaignFenceError,
@@ -32,102 +30,13 @@ import {
 
 export const runtime = "nodejs";
 
-const execFileAsync = promisify(execFile);
-
 interface RawCandidatePost {
   platform: "Facebook Group";
   sourceLabel: string;
   postUrl: string;
   contentText: string;
-}
-
-interface OpenSerpResultItem {
-  type?: string;
-  title?: string;
-  url?: string;
-  snippet?: string;
-}
-
-function resolveOpenSerpBinary(): string | null {
-  const candidates = [
-    process.env.OPENSERP_BIN_PATH,
-    resolve(process.cwd(), "references/bin/openserp/openserp.exe"),
-    resolve(process.cwd(), "../../references/bin/openserp/openserp.exe"),
-    resolve(process.cwd(), "references/bin/openserp/openserp"),
-    resolve(process.cwd(), "../../references/bin/openserp/openserp"),
-  ].filter((p): p is string => Boolean(p));
-
-  for (const c of candidates) {
-    if (existsSync(c)) return c;
-  }
-  return null;
-}
-
-async function queryFacebookGroupsOpenSerp(
-  buyerQuery: string,
-  locale: Locale,
-): Promise<RawCandidatePost[]> {
-  const site = "facebook.com/groups";
-  const serverUrl = process.env.OPENSERP_URL?.trim();
-  const localBin = resolveOpenSerpBinary();
-  let items: OpenSerpResultItem[] = [];
-
-  try {
-    if (serverUrl) {
-      const endpoint = `${serverUrl.replace(/\/$/, "")}/duckduckgo/search?text=${encodeURIComponent(`site:${site} ${buyerQuery}`)}&limit=7`;
-      const res = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
-      if (res.ok) {
-        const json = (await res.json()) as
-          | { results?: OpenSerpResultItem[] }
-          | OpenSerpResultItem[];
-        items = Array.isArray(json) ? json : (json.results ?? []);
-      }
-    } else if (localBin) {
-      const { stdout } = await execFileAsync(
-        localBin,
-        [
-          "search",
-          "duckduckgo",
-          buyerQuery,
-          "--site",
-          site,
-          "--limit",
-          "7",
-          "--leakless",
-        ],
-        { maxBuffer: 8 * 1024 * 1024, timeout: 18000 },
-      );
-      const parsed = JSON.parse(stdout) as { results?: OpenSerpResultItem[] };
-      items = parsed.results ?? [];
-    }
-  } catch {
-    // Graceful fallback below if local network temporarily rate-limits DuckDuckGo
-  }
-
-  return items
-    .filter(
-      (it) =>
-        it.type !== "ad" &&
-        Boolean(
-          it.url &&
-            isFacebookPostPermalink(it.url) &&
-            (it.snippet || it.title),
-        ),
-    )
-    .map((it) => {
-      const cleanTitle = (it.title ?? "")
-        .replace(/\s*[|-]\s*Facebook\s*$/i, "")
-        .trim();
-      return {
-        platform: "Facebook Group" as const,
-        sourceLabel:
-          locale === "en" ? "Public Facebook Group" : "Facebook กลุ่มสาธารณะ",
-        postUrl: it.url!.trim(),
-        contentText: [cleanTitle, it.snippet?.trim()]
-          .filter(Boolean)
-          .join(" — "),
-      };
-    });
+  rawTitle?: string;
+  rawSnippet?: string;
 }
 
 function buildFacebookFallbackCandidates(
@@ -390,48 +299,81 @@ export async function POST(request: Request) {
     quotaScansRemaining = quota.scansRemaining;
   }
 
-  // Facebook-only buyer-intent discovery (sequential queries to avoid DuckDuckGo burst blocks)
+  // Facebook-only buyer-intent discovery (sequential high-precision queries)
+  const searchTerm = normalizeBuyerSearchTerm(cleanQuery);
   const queries = buildFacebookBuyerQueries({
-    keyword: cleanQuery,
-    productName: cleanQuery,
+    keyword: searchTerm,
+    productName: searchTerm,
     locale,
   }).slice(0, 2);
 
+  const sourceLabel =
+    locale === "en" ? "Public Facebook Group" : "Facebook กลุ่มสาธารณะ";
   const rawFbPosts: RawCandidatePost[] = [];
   const seenCanonical = new Set<string>();
 
-  for (const q of queries) {
-    const batch = await queryFacebookGroupsOpenSerp(q, locale);
+  for (let i = 0; i < queries.length; i++) {
+    const batch = await runSingleFacebookGroupOpenSerpQuery(
+      queries[i]!,
+      8,
+      "facebook.com/groups",
+      sourceLabel,
+    );
     for (const p of batch) {
       const canon = canonicalizeSocialPostUrl(p.postUrl);
       if (!seenCanonical.has(canon)) {
         seenCanonical.add(canon);
-        rawFbPosts.push(p);
+        rawFbPosts.push({
+          platform: "Facebook Group",
+          sourceLabel: p.groupOrSourceName ?? sourceLabel,
+          postUrl: p.postUrl,
+          contentText: p.contentText,
+          rawTitle: p.rawTitle,
+          rawSnippet: p.rawSnippet,
+        });
       }
+    }
+    if (i < queries.length - 1) {
+      await new Promise((r) => setTimeout(r, 350));
     }
   }
 
-  // Filter through Stage-1 Seller Spam + Vehicle Parts/Repair Disambiguation + Buyer-Intent Gate
-  const primaryTokens = cleanQuery
+  // Filter through Comment-Shield + Stage-1 Seller Spam + Buyer-Intent Gate
+  const primaryTokens = searchTerm
     .split(/\s+/)
     .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 2 && !/^(มือหนึ่ง|มือสอง|รุ่นใหม่|ราคาดี|สีขาว|สีดำ)$/i.test(t));
+  const filterKeywords =
+    primaryTokens.length >= 2
+      ? [searchTerm, primaryTokens.slice(0, 2).join(" ")]
+      : [searchTerm];
 
-  const liveFiltered = rawFbPosts.filter((p) => {
-    if (!isPostWithinMaxAgeDays(p.contentText, 30).withinRange) {
-      return false;
-    }
-    const check = passesStageOneFilter(p.contentText, {
-      productName: cleanQuery,
-      keywords: primaryTokens.length > 0 ? primaryTokens : [cleanQuery],
+  const liveFiltered: RawCandidatePost[] = [];
+  for (const p of rawFbPosts) {
+    const prepared = prepareCandidatePostForFilter(p, {
+      productName: searchTerm,
+      keywords: filterKeywords,
       negativeKeywords: ["รับตัวแทน", "พร้อมส่งจ้า"],
     });
-    return check.passed;
-  });
+    if (!isPostWithinMaxAgeDays(prepared.rawTextForDateCheck, 30).withinRange) {
+      continue;
+    }
+    const check = passesStageOneFilter(prepared.contentForScoring, {
+      productName: searchTerm,
+      keywords: filterKeywords,
+      negativeKeywords: ["รับตัวแทน", "พร้อมส่งจ้า"],
+    });
+    if (check.passed) {
+      liveFiltered.push({
+        ...p,
+        contentText: prepared.contentForScoring,
+      });
+    }
+  }
 
   const mergedPool = [...liveFiltered];
   if (mergedPool.length < 5) {
-    for (const fb of buildFacebookFallbackCandidates(cleanQuery, locale)) {
+    for (const fb of buildFacebookFallbackCandidates(searchTerm, locale)) {
       if (mergedPool.length >= 6) break;
       mergedPool.push(fb);
     }
@@ -450,16 +392,17 @@ export async function POST(request: Request) {
 
       if (canDraftReplies) {
         const scored = await scoreSocialPostAndDraftReplies(item.contentText, {
-          productName: cleanQuery,
-          category: isVehicleKeywordContext(cleanQuery)
+          productName: searchTerm,
+          category: isVehicleKeywordContext(searchTerm)
             ? "รถยนต์ / ยานพาหนะ"
             : "สินค้าตรงสเปก",
-          uspHighlights: `${cleanQuery} สภาพดี พร้อมส่งรายละเอียดและรูปจริงให้ตัดสินใจ`,
-          icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือเปรียบเทียบรุ่นเพื่อซื้อ ${cleanQuery}`,
+          uspHighlights: `${searchTerm} สภาพดี พร้อมส่งรายละเอียดและรูปจริงให้ตัดสินใจ`,
+          icpPersona: `คนที่กำลังโพสต์ตามหา ตั้งรับ หรือเปรียบเทียบรุ่นเพื่อซื้อ ${searchTerm}`,
           competitors: [],
-          keywords: [cleanQuery],
+          keywords: filterKeywords,
           negativeKeywords: [],
           politeParticle: "ครับ",
+          replyLanguage: locale,
         });
         calibratedScore = Math.max(
           MIN_QUALIFIED_BUYER_SCORE,
@@ -467,10 +410,12 @@ export async function POST(request: Request) {
         );
         suggestedReply =
           scored.drafts.polite_admin ||
-          `สวัสดีครับ เห็นกำลังมองหา ${cleanQuery} อยู่พอดี ผมมีรายละเอียดและรูปจริงตรงสเปกที่หาอยู่ สามารถส่งให้ดูก่อนได้นะครับ`;
+          (locale === "en"
+            ? `Hi! Saw you're looking for ${searchTerm} — I have one matching what you're after and can share photos/details anytime.`
+            : `สวัสดีครับ เห็นกำลังมองหา ${searchTerm} อยู่พอดี ผมมีรายละเอียดและรูปจริงตรงสเปกที่หาอยู่ สามารถส่งให้ดูก่อนได้นะครับ`);
       } else {
         const check = passesStageOneFilter(item.contentText, {
-          productName: cleanQuery,
+          productName: searchTerm,
           keywords: [],
           negativeKeywords: [],
         });

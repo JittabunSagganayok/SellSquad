@@ -5,8 +5,10 @@ import {
   scoreSocialPostAndDraftReplies,
 } from "../packages/ai/src/index.ts";
 import {
+  buildFacebookBuyerQueries,
   isFacebookPostPermalink,
   isPostWithinMaxAgeDays,
+  prepareCandidatePostForFilter,
 } from "../apps/web/src/lib/campaign-scanner.ts";
 import { extractFacebookGroupSlug } from "../apps/web/src/lib/campaign-service.ts";
 import { buildLeadAlertFlexMessage } from "../apps/web/src/lib/line-notifier.ts";
@@ -378,6 +380,210 @@ async function main() {
     },
   );
 
+  await runCase(
+    "TC-AI-12",
+    "บล็อกโพสต์หลุดกรองจาก Deep Research: จ้าง KOL/Influencer, ร้านรับซื้อ-จำนำ, สเปคขายมือสองไม่พิมพ์คำว่าขาย, 'ตามหาเนื้อคู่/ใครตามหา' และ ISO กล้อง",
+    () => {
+      // KOL / UGC hiring ad using "ตามหา" + "Budget"
+      assert.equal(
+        passesStageOneFilter(
+          "ตามหา Influencer / UGC Creator รีวิวเซรั่มสำหรับผิวเป็นสิว Budget : 250 บาท/คลิป",
+          { productName: "เซรั่ม", keywords: ["เซรั่ม"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected KOL recruitment post to be blocked",
+      );
+
+      // Seller using "ตามหาเนื้อคู่" & "ใครกำลังตามหา"
+      assert.equal(
+        passesStageOneFilter(
+          "Rolex Submariner ปี 2022 Full Set สภาพสวยกริบ ตามหาเนื้อคู่ครับ 099-369-1234",
+          { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected seller 'ตามหาเนื้อคู่' post to be blocked",
+      );
+      assert.equal(
+        passesStageOneFilter(
+          "ใครกำลังตามหา Rolex Explorer สวยกริบ ใบไทย เข้ามาดูที่ร้านได้เลย",
+          { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected seller 'ใครกำลังตามหา' hook to be blocked",
+      );
+
+      // Pawnshop / dealer multi-brand buying ad
+      assert.equal(
+        passesStageOneFilter(
+          "WTB : ตามหาด่วน Patek / Rolex รับซื้อ | จำนำ | แลกเปลี่ยน | ฝากขาย นาฬิกาหรู ให้ราคาสูงที่สุด จ่ายสดทันที ส่งรูปประเมินราคาฟรี",
+          { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected pawnshop / dealer buying ad to be blocked",
+      );
+
+      // Thai marketplace listing omitting the word "ขาย" (battery health + specs + price)
+      assert.equal(
+        passesStageOneFilter(
+          "iPhone 15 Pro 128gb เครื่องศูนย์ไทย สุขภาพแบต 88% อีมี่ตรง กล่องครบ ราคา 25,900 บาท",
+          { productName: "iPhone 15", keywords: ["iphone 15"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected spec+price seller listing without 'ขาย' to be blocked",
+      );
+
+      // Camera ISO should not trigger English "ISO" (In Search Of) buyer intent
+      assert.equal(
+        passesStageOneFilter(
+          "Shooting Fujifilm XT5 at ISO 1600 tonight in Bangkok street market",
+          { productName: "Fujifilm", keywords: ["fujifilm"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected camera ISO number not to falsely trigger buyer intent",
+      );
+
+      // Replica / custom frankenwatch listing ("งานประกอบลงรูปมาได้ครับ")
+      assert.equal(
+        passesStageOneFilter(
+          "นาฬิกามือสอง โพสต์ขายฟรี | ตามหา Rolex งานประกอบลงรูปมาได้ครับ",
+          { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+        ).passed,
+        false,
+        "Expected custom/clone watch 'งานประกอบ' post to be blocked",
+      );
+
+      // Genuine Thai buyer asking price / budget ("ขอราคา / งบไม่เกิน") MUST still pass!
+      assert.equal(
+        passesStageOneFilter(
+          "หาซื้อ MacBook Air M1 ราคาไม่เกิน 15,000 บาท ขอแบต 95+ นัดรับฝั่งธน",
+          { productName: "MacBook Air", keywords: ["macbook"], negativeKeywords: [] },
+        ).passed,
+        true,
+        "Expected genuine buyer with 'ราคาไม่เกิน 15,000 บาท' to pass",
+      );
+    },
+  );
+
+  await runCase(
+    "TC-AI-13",
+    "Comment-Contamination Shield: แยก Title ผู้ซื้อจริงออกจาก Snippet คอมเมนต์ผู้ขาย และตัดโพสต์คนขายที่โดนต่อท้ายด้วย 'ตามหาค่ะ'",
+    () => {
+      // Case A: Real buyer OP in Title + competing seller comment in Snippet
+      const buyerWithSellerReply = prepareCandidatePostForFilter(
+        {
+          rawTitle: "ตามหา Rolex explore 36 mm งบไม่เกิน 200K ครับ",
+          rawSnippet:
+            "ขออนุญาตฝากค่ะ Like new op 36 หน้าดำ ปี21 อปก: กล่องนอก กล่องใน การ์ด 249,999",
+          contentText:
+            "ตามหา Rolex explore 36 mm งบไม่เกิน 200K ครับ — ขออนุญาตฝากค่ะ Like new op 36 หน้าดำ ปี21 อปก: กล่องนอก กล่องใน การ์ด 249,999",
+        },
+        { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+      );
+      assert.equal(
+        buyerWithSellerReply.contentForScoring,
+        "ตามหา Rolex explore 36 mm งบไม่เกิน 200K ครับ",
+      );
+      assert.equal(
+        passesStageOneFilter(buyerWithSellerReply.contentForScoring, {
+          productName: "Rolex",
+          keywords: ["rolex"],
+          negativeKeywords: [],
+        }).passed,
+        true,
+      );
+
+      // Case B: Seller OP in Title + stray "ตามหาค่ะ" snippet from adjacent feed
+      const sellerTitleAdjacentSnippet = prepareCandidatePostForFilter(
+        {
+          rawTitle: "✨ Rolex Oyster Perpetual Multi-color ✨ Ref. 126000",
+          rawSnippet: "ตามหาค่ะ. 0 reactions · 1 comment",
+          contentText:
+            "✨ Rolex Oyster Perpetual Multi-color ✨ Ref. 126000 — ตามหาค่ะ. 0 reactions · 1 comment",
+        },
+        { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+      );
+      assert.equal(
+        passesStageOneFilter(sellerTitleAdjacentSnippet.contentForScoring, {
+          productName: "Rolex",
+          keywords: ["rolex"],
+          negativeKeywords: [],
+        }).passed,
+        false,
+        "Expected luxury catalog headline + adjacent 'ตามหาค่ะ 0 reactions' to be blocked",
+      );
+
+      const explicitSellerTitle = prepareCandidatePostForFilter(
+        {
+          rawTitle: "Rolex Submariner Full Set ปี 2023 สภาพสวยกริบ ราคา 390,000 บาท",
+          rawSnippet: "ตามหาค่ะ 0 reactions",
+          contentText:
+            "Rolex Submariner Full Set ปี 2023 สภาพสวยกริบ ราคา 390,000 บาท — ตามหาค่ะ 0 reactions",
+        },
+        { productName: "Rolex", keywords: ["rolex"], negativeKeywords: [] },
+      );
+      assert.equal(
+        passesStageOneFilter(explicitSellerTitle.contentForScoring, {
+          productName: "Rolex",
+          keywords: ["rolex"],
+          negativeKeywords: [],
+        }).passed,
+        false,
+        "Expected seller headline to stay blocked even if snippet says 'ตามหาค่ะ'",
+      );
+
+      // Case C: Wrong model in buyer headline ("14pro") + "iPhone 15" in seller comment
+      const wrongModelBuyer = prepareCandidatePostForFilter(
+        {
+          rawTitle: "ซื้อ-ขาย iPhone มือสอง | ตามหา 14pro",
+          rawSnippet: "iPhone 15 plus 128gb ศูนย์ไทย ราคา 21,900 บาท",
+          contentText:
+            "ซื้อ-ขาย iPhone มือสอง | ตามหา 14pro — iPhone 15 plus 128gb ศูนย์ไทย ราคา 21,900 บาท",
+        },
+        { productName: "iPhone 15", keywords: ["iphone 15"], negativeKeywords: [] },
+      );
+      assert.equal(
+        passesStageOneFilter(wrongModelBuyer.contentForScoring, {
+          productName: "iPhone 15",
+          keywords: ["iphone 15"],
+          negativeKeywords: [],
+        }).passed,
+        false,
+        "Expected 14pro buyer post not to match iPhone 15 via seller comment",
+      );
+    },
+  );
+
+  await runCase(
+    "TC-AI-14",
+    "Query Builder: คงคำค้นภาษาไทยแม้ชื่อแบรนด์เป็นอังกฤษ (Rolex/Honda Civic), หลีกเลี่ยง 'ตามหา' ในหมวดสกินแคร์ (กัน KOL), และสลับเป็น EN เมื่อ locale='en'",
+    () => {
+      const thWatch = buildFacebookBuyerQueries({
+        keyword: "ปล่อย Rolex Submariner",
+        productName: "Rolex Submariner",
+        locale: "th",
+      });
+      assert.ok(thWatch.some((q) => q.includes('"หาซื้อ"') && q.includes("Rolex Submariner")));
+      assert.ok(!thWatch.some((q) => q.includes("looking for")));
+      assert.ok(!thWatch.some((q) => q.includes(" OR ")));
+
+      const thSkincare = buildFacebookBuyerQueries({
+        keyword: "เซรั่มลดสิว",
+        productName: "ClearSkin",
+        category: "สกินแคร์ / ความงาม",
+        locale: "th",
+      });
+      assert.ok(thSkincare.some((q) => q.includes('"แนะนำหน่อย"')));
+      assert.ok(!thSkincare.some((q) => q.includes('"ตามหา"')));
+
+      const enWatch = buildFacebookBuyerQueries({
+        keyword: "Rolex Submariner",
+        productName: "Rolex Submariner",
+        locale: "en",
+      });
+      assert.ok(enWatch.some((q) => q.includes('"looking to buy"') || q.includes('"WTB"')));
+    },
+  );
+
   // -------------------------------------------------------------------------
   // Module 2: Auth, Thai Phone Normalization & HMAC Cookie Guard (TC-AUTH)
   // -------------------------------------------------------------------------
@@ -586,7 +792,7 @@ async function main() {
   );
 
   await runCase(
-    "TC-AI-12",
+    "TC-AI-15",
     "US/EU English Mode: คัดกรองโพสต์ภาษาอังกฤษ (WTB/Looking to buy vs For Sale) และร่างคำตอบภาษาอังกฤษ 3 โทน",
     async () => {
       const enCtx = {

@@ -56,6 +56,8 @@ export interface CandidateSocialPost {
   authorName?: string | null;
   groupOrSourceName?: string | null;
   contentText: string;
+  rawTitle?: string;
+  rawSnippet?: string;
   engine: "openserp" | "crawlee" | "injected";
 }
 
@@ -348,53 +350,195 @@ export function computeExternalPostHash(postUrl: string): string {
     .digest("hex");
 }
 
+const CONSUMABLE_OR_SERVICE_REGEX =
+  /เซรั่ม|ครีม|กันแดด|มาส์ก|โฟม|คลีนซิ่ง|มอยส์|คอลลาเจน|อาหารเสริม|วิตามิน|สกินแคร์|ลดสิว|ฝ้า|รอยดำ|คลินิก|ทำหน้า|โบท็อก|ฟิลเลอร์|คอร์ส|skin\s*care|serum|sunscreen|moisturizer|supplement|collagen|clinic/i;
+
+const SELLER_COMMENT_REPLY_START_REGEX =
+  /^(?:[A-Z][a-z]{2}\s+\d{1,2},\s*\d{4}\s*)?(?:ขออนุญาตฝาก|ขอฝาก|เผื่อสนใจ|มี(?:ครับ|ค่ะ|นะ)|สนใจทัก|เจ้าของปล่อยเอง|แมสได้|พร้อมส่ง|like\s*new\b|\d+\s+[^\n]{1,30}\s+[\d,]{4,})/i;
+
 /**
- * Builds clean, non-OR Facebook Group buyer-intent search queries tailored to the product domain
- * (avoiding DuckDuckGo `OR` operator escaping `site:facebook.com/groups`).
+ * Strips leading "ขาย " / "ปล่อย " / "Sell " if a seller accidentally types their own
+ * action verb into the product keyword box (so OpenSERP searches for buyers, not sellers).
+ */
+export function normalizeBuyerSearchTerm(raw: string): string {
+  const trimmed = raw.trim();
+  const stripped = trimmed
+    .replace(/^(?:ขาย|ปล่อยต่อ|ปล่อย|ส่งต่อ|sell|selling)\s+/i, "")
+    .trim();
+  return stripped.length >= 2 ? stripped : trimmed;
+}
+
+export function isConsumableOrServiceContext(text: string): boolean {
+  return CONSUMABLE_OR_SERVICE_REGEX.test(text);
+}
+
+export function resolveCampaignSearchLocale(params: {
+  locale?: "th" | "en";
+  productName?: string;
+  category?: string;
+  uspHighlights?: string;
+  icpPersona?: string;
+}): "th" | "en" {
+  if (params.locale === "th" || params.locale === "en") {
+    return params.locale;
+  }
+  const combined = `${params.productName ?? ""} ${params.category ?? ""} ${params.uspHighlights ?? ""} ${params.icpPersona ?? ""}`;
+  return /[\u0E00-\u0E7F]/.test(combined) ? "th" : "en";
+}
+
+/**
+ * Separates Facebook Group OpenSERP `title` (Group | OP Headline) and `snippet`
+ * BEFORE filtering so:
+ * 1) Seller headlines are blocked even if the snippet caught "ตามหา" from an adjacent feed post.
+ * 2) Genuine buyer headlines aren't discarded OR polluted when a competing seller's reply
+ *    comment sits in the DuckDuckGo snippet (we strip only the competitor comment).
+ */
+export function prepareCandidatePostForFilter(
+  post: Pick<CandidateSocialPost, "contentText" | "rawTitle" | "rawSnippet">,
+  campaign: {
+    productName?: string;
+    category?: string;
+    keywords: string[];
+    negativeKeywords: string[];
+  },
+): { contentForScoring: string; rawTextForDateCheck: string } {
+  const rawTitle = post.rawTitle?.trim() ?? "";
+  const rawSnippet = post.rawSnippet?.trim() ?? "";
+  if (!rawTitle) {
+    return {
+      contentForScoring: post.contentText,
+      rawTextForDateCheck: post.contentText,
+    };
+  }
+
+  const pipeIdx = rawTitle.indexOf("|");
+  const groupPrefix = pipeIdx >= 0 ? rawTitle.slice(0, pipeIdx).trim() : "";
+  const headline = pipeIdx >= 0 ? rawTitle.slice(pipeIdx + 1).trim() : rawTitle;
+
+  // Reject seller luxury/product catalog headlines (e.g. "✨ Rolex ... Ref. 126000") whose snippet
+  // happens to pull "ตามหา" from a neighbor comment or adjacent feed item.
+  const headlineStage1 = passesStageOneFilter(headline, {
+    productName: campaign.productName,
+    category: campaign.category,
+    keywords: campaign.keywords,
+    negativeKeywords: campaign.negativeKeywords,
+  });
+  const looksLikeCatalogHeadline =
+    /\bref\.?\s*[0-9]{4,6}[a-z]*\b/i.test(headline) ||
+    /^[✨🔥👑⌚🚗📱👜]/.test(headline);
+
+  if (
+    !headlineStage1.passed &&
+    (looksLikeCatalogHeadline || /\d+\s+reactions?\b|·\s*1\s+comment/i.test(rawSnippet))
+  ) {
+    // Strip adjacent-post footer in snippet after reactions/group-separator before passing to filter
+    const cleanedAdjacent = rawSnippet
+      .replace(/ตามหา(?:ค่ะ|ครับ)?\.?\s*\d+\s+reactions?.*$/i, "")
+      .trim();
+    return {
+      contentForScoring: [rawTitle, cleanedAdjacent].filter(Boolean).join(" — "),
+      rawTextForDateCheck: `${rawTitle} — ${rawSnippet}`,
+    };
+  }
+
+  const titleCheck = passesStageOneFilter(rawTitle, {
+    productName: campaign.productName,
+    category: campaign.category,
+    keywords: campaign.keywords,
+    negativeKeywords: campaign.negativeKeywords,
+  });
+
+  if (titleCheck.passed && rawSnippet) {
+    const snippetNoLeadDate = rawSnippet
+      .replace(/^[A-Z][a-z]{2}\s+\d{1,2},\s*\d{4}\s*/i, "")
+      .trim();
+    const snippetLooksLikeComment =
+      SELLER_COMMENT_REPLY_START_REGEX.test(snippetNoLeadDate) ||
+      (!snippetNoLeadDate.toLowerCase().includes(headline.slice(0, 14).toLowerCase()) &&
+        !passesStageOneFilter(snippetNoLeadDate, {
+          productName: campaign.productName,
+          category: campaign.category,
+          keywords: [],
+          negativeKeywords: campaign.negativeKeywords,
+        }).passed);
+
+    if (snippetLooksLikeComment) {
+      const cleanOpText = groupPrefix ? `${groupPrefix} | ${headline}` : headline;
+      return {
+        contentForScoring: cleanOpText,
+        rawTextForDateCheck: `${rawTitle} — ${rawSnippet}`,
+      };
+    }
+  }
+
+  return {
+    contentForScoring: post.contentText,
+    rawTextForDateCheck: post.contentText,
+  };
+}
+
+/**
+ * Builds high-precision, non-OR Facebook Group buyer-intent queries tailored to
+ * domain (Vehicle vs Consumable/B2C vs General/Resale) and UI locale (`th` vs `en`).
  */
 export function buildFacebookBuyerQueries(params: {
   keyword: string;
   productName?: string;
   category?: string;
+  uspHighlights?: string;
   locale?: "th" | "en";
 }): string[] {
-  const clean = params.keyword.trim();
-  const contextText = `${params.productName ?? ""} ${params.category ?? ""} ${clean}`;
-  const hasThai = /[\u0E00-\u0E7F]/.test(contextText);
+  const clean = normalizeBuyerSearchTerm(params.keyword);
+  const contextText = `${params.productName ?? ""} ${params.category ?? ""} ${params.uspHighlights ?? ""} ${clean}`;
+  const effectiveLocale = resolveCampaignSearchLocale({
+    locale: params.locale,
+    productName: params.productName ?? clean,
+    category: params.category,
+    uspHighlights: params.uspHighlights,
+  });
 
-  // For US/EU English campaigns (or English UI locale without Thai text), query English buyer intent phrases
-  if (params.locale === "en" || !hasThai) {
+  if (effectiveLocale === "en") {
     if (isVehicleKeywordContext(contextText)) {
-      return hasThai
-        ? [
-            `${clean} ตามหารถ`,
-            `${clean} ซื้อรุ่นไหนดี`,
-            `${clean} looking to buy`,
-          ]
-        : [
-            `${clean} looking to buy`,
-            `${clean} want to buy`,
-            `${clean} recommend`,
-          ];
+      return [
+        `"looking to buy" "${clean}" -"for sale" -dealer`,
+        `"WTB" "${clean}" -"for sale" -WTS`,
+        `"should i buy" "${clean}"`,
+      ];
     }
-
-    return hasThai
-      ? [`${clean} ตามหา`, `${clean} ตั้งรับ`, `${clean} looking for`]
-      : [`${clean} looking for`, `${clean} want to buy`, `${clean} recommend`];
+    if (isConsumableOrServiceContext(contextText)) {
+      return [
+        `"anyone recommend" "${clean}" -"for sale" -"shop now"`,
+        `"looking for" "${clean}" "recommendations" -"for sale"`,
+        `"worth buying" "${clean}"`,
+      ];
+    }
+    return [
+      `"looking to buy" "${clean}" -"for sale" -WTS`,
+      `"WTB" "${clean}" -"for sale" -WTS`,
+      `"anyone recommend" "${clean}" -"for sale"`,
+    ];
   }
 
   if (isVehicleKeywordContext(contextText)) {
     return [
-      `${clean} ตามหารถ`,
-      `${clean} ซื้อรุ่นไหนดี`,
-      `${clean} เลือกรุ่นไหน`,
+      `${clean} "ตามหา" -"ฟรีดาวน์" -"ใครตามหา" -"ตามหาเนื้อคู่" -"รับซื้อ"`,
+      `${clean} "หาซื้อ" -"ฟรีดาวน์" -"ผ่อนเริ่มต้น" -"รับซื้อ"`,
+      `${clean} "งบ" -"ฟรีดาวน์" -"ผ่อนเริ่มต้น" -"ขายด่วน"`,
+    ];
+  }
+
+  if (isConsumableOrServiceContext(contextText)) {
+    return [
+      `"แนะนำหน่อย" "${clean}" -"พร้อมส่ง" -"ส่งฟรี" -"รับตัวแทน"`,
+      `"ตัวไหนดี" "${clean}" -"พร้อมส่ง" -"รับตัวแทน"`,
+      `"ใช้อะไรดี" "${clean}" -"พร้อมส่ง" -"รับตัวแทน"`,
     ];
   }
 
   return [
-    `${clean} ตามหา`,
-    `${clean} ตั้งรับ`,
-    `${clean} ตัวไหนดี`,
+    `"หาซื้อ" "${clean}" -"พร้อมส่ง" -"ผ่อน" -"รับซื้อ"`,
+    `${clean} "ตามหา" -"พร้อมส่ง" -"ใครตามหา" -"ตามหาเนื้อคู่" -"รับซื้อ"`,
+    `${clean} "ตั้งรับ" -"พร้อมส่ง" -"รับซื้อ"`,
   ];
 }
 
@@ -436,7 +580,7 @@ function resolveFbSessionPath(): string | null {
   return null;
 }
 
-async function runSingleFacebookGroupOpenSerpQuery(
+export async function runSingleFacebookGroupOpenSerpQuery(
   buyerQuery: string,
   limit = 7,
   siteOverride = "facebook.com/groups",
@@ -451,7 +595,7 @@ async function runSingleFacebookGroupOpenSerpQuery(
     if (serverUrl) {
       const endpoint = `${serverUrl.replace(/\/$/, "")}/duckduckgo/search?text=${encodeURIComponent(`site:${site} ${buyerQuery}`)}&limit=${limit}`;
       const res = await fetch(endpoint, {
-        signal: AbortSignal.timeout(18000),
+        signal: AbortSignal.timeout(20000),
       });
       if (res.ok) {
         const json = (await res.json()) as
@@ -472,7 +616,7 @@ async function runSingleFacebookGroupOpenSerpQuery(
           String(limit),
           "--leakless",
         ],
-        { maxBuffer: 8 * 1024 * 1024, timeout: 22000 },
+        { maxBuffer: 8 * 1024 * 1024, timeout: 26000 },
       );
       const parsed = JSON.parse(stdout) as { results?: OpenSerpResultItem[] };
       items = parsed.results ?? [];
@@ -493,7 +637,8 @@ async function runSingleFacebookGroupOpenSerpQuery(
     const cleanTitle = (item.title ?? "")
       .replace(/\s*[|-]\s*Facebook\s*$/i, "")
       .trim();
-    const text = [cleanTitle, item.snippet?.trim()].filter(Boolean).join(" — ");
+    const rawSnippet = item.snippet?.trim() ?? "";
+    const text = [cleanTitle, rawSnippet].filter(Boolean).join(" — ");
     if (!text) continue;
 
     out.push({
@@ -502,6 +647,8 @@ async function runSingleFacebookGroupOpenSerpQuery(
       authorName: null,
       groupOrSourceName: sourceLabelOverride,
       contentText: text,
+      rawTitle: cleanTitle || undefined,
+      rawSnippet: rawSnippet || undefined,
       engine: "openserp",
     });
   }
@@ -512,22 +659,28 @@ async function runSingleFacebookGroupOpenSerpQuery(
 async function discoverTargetPublicGroupsViaOpenSerp(params: {
   groupUrls: string[];
   keywords: string[];
+  locale: "th" | "en";
 }): Promise<CandidateSocialPost[]> {
-  const primaryKw = params.keywords.map((k) => k.trim()).find(Boolean) ?? "";
+  const rawPrimary = params.keywords.map((k) => k.trim()).find(Boolean) ?? "";
+  const primaryKw = rawPrimary ? normalizeBuyerSearchTerm(rawPrimary) : "";
+  const intentToken = params.locale === "en" ? '"looking to buy"' : '"ตามหา"';
   const collected: CandidateSocialPost[] = [];
 
   for (const url of params.groupUrls.slice(0, 5)) {
     const slug = extractFacebookGroupSlug(url);
     if (!slug) continue;
     const groupSite = `facebook.com/groups/${slug}`;
-    const query = primaryKw ? `${primaryKw} ตามหา` : "ตามหา";
+    const query = primaryKw ? `${primaryKw} ${intentToken}` : intentToken;
     const hits = await runSingleFacebookGroupOpenSerpQuery(
       query,
       6,
       groupSite,
-      `Facebook กลุ่มเปิด (${slug})`,
+      params.locale === "en"
+        ? `Public Facebook Group (${slug})`
+        : `Facebook กลุ่มเปิด (${slug})`,
     );
     collected.push(...hits);
+    await new Promise((r) => setTimeout(r, 350));
   }
 
   return collected;
@@ -537,11 +690,16 @@ async function discoverFacebookPostsViaOpenSerp(params: {
   keywords: string[];
   productName: string;
   category: string;
+  uspHighlights?: string;
+  locale: "th" | "en";
 }): Promise<CandidateSocialPost[]> {
   const searchTerms = params.keywords
-    .map((k) => k.trim())
-    .filter(Boolean)
+    .map((k) => normalizeBuyerSearchTerm(k))
+    .filter((k) => k.length >= 2)
     .slice(0, 2);
+  if (searchTerms.length === 0) {
+    searchTerms.push(normalizeBuyerSearchTerm(params.productName));
+  }
 
   const queriesToRun: string[] = [];
   for (const term of searchTerms) {
@@ -549,6 +707,8 @@ async function discoverFacebookPostsViaOpenSerp(params: {
       keyword: term,
       productName: params.productName,
       category: params.category,
+      uspHighlights: params.uspHighlights,
+      locale: params.locale,
     });
     for (const q of built) {
       if (!queriesToRun.includes(q)) {
@@ -557,11 +717,23 @@ async function discoverFacebookPostsViaOpenSerp(params: {
     }
   }
 
-  // Cap at 4 sequential OpenSERP queries per scan to keep response snappy & avoid DuckDuckGo rate limits
+  const sourceLabel =
+    params.locale === "en" ? "Public Facebook Group" : "Facebook กลุ่มสาธารณะ";
+
+  // Cap at 3 high-precision sequential OpenSERP queries with a brief gap to prevent DuckDuckGo throttling
   const collected: CandidateSocialPost[] = [];
-  for (const q of queriesToRun.slice(0, 4)) {
-    const hits = await runSingleFacebookGroupOpenSerpQuery(q, 7);
+  const batchQueries = queriesToRun.slice(0, 3);
+  for (let i = 0; i < batchQueries.length; i++) {
+    const hits = await runSingleFacebookGroupOpenSerpQuery(
+      batchQueries[i]!,
+      8,
+      "facebook.com/groups",
+      sourceLabel,
+    );
     collected.push(...hits);
+    if (i < batchQueries.length - 1) {
+      await new Promise((r) => setTimeout(r, 350));
+    }
   }
 
   return collected;
@@ -701,6 +873,15 @@ export async function scanCampaignNow(params: {
   let crawleeStatus: CampaignScanReport["crawleeStatus"] = "not_configured";
   let crawleeNote: string | undefined;
   const rawCollected: CandidateSocialPost[] = [];
+  const searchLocale = resolveCampaignSearchLocale({
+    productName: campaign.productName,
+    category: campaign.category,
+    uspHighlights: campaign.uspHighlights,
+    icpPersona: campaign.icpPersona,
+  });
+  const effectiveKeywords = campaign.keywords
+    .map((k) => normalizeBuyerSearchTerm(k))
+    .filter((k) => k.length >= 2);
 
   if (params.injectedPosts) {
     enginesUsed.push("injected");
@@ -708,9 +889,11 @@ export async function scanCampaignNow(params: {
   } else {
     enginesUsed.push("openserp");
     const openSerpPosts = await discoverFacebookPostsViaOpenSerp({
-      keywords: campaign.keywords,
+      keywords: effectiveKeywords.length > 0 ? effectiveKeywords : campaign.keywords,
       productName: campaign.productName,
       category: campaign.category,
+      uspHighlights: campaign.uspHighlights,
+      locale: searchLocale,
     });
     rawCollected.push(...openSerpPosts);
 
@@ -718,7 +901,8 @@ export async function scanCampaignNow(params: {
     if (campaign.targetGroupUrls.length > 0 && planLimits.maxDeepGroups > 0) {
       const publicGroupHits = await discoverTargetPublicGroupsViaOpenSerp({
         groupUrls: campaign.targetGroupUrls.slice(0, planLimits.maxDeepGroups),
-        keywords: campaign.keywords,
+        keywords: effectiveKeywords.length > 0 ? effectiveKeywords : campaign.keywords,
+        locale: searchLocale,
       });
       rawCollected.push(...publicGroupHits);
       crawleeStatus = "public_groups_openserp";
@@ -797,8 +981,15 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
+    const prepared = prepareCandidatePostForFilter(candidate, {
+      productName: campaign.productName,
+      category: campaign.category,
+      keywords: effectiveKeywords,
+      negativeKeywords: campaign.negativeKeywords,
+    });
+
     const freshness = isPostWithinMaxAgeDays(
-      candidate.contentText,
+      prepared.rawTextForDateCheck,
       maxPostAgeDays,
     );
     if (!freshness.withinRange) {
@@ -806,10 +997,10 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
-    const stage1 = passesStageOneFilter(candidate.contentText, {
+    const stage1 = passesStageOneFilter(prepared.contentForScoring, {
       productName: campaign.productName,
       category: campaign.category,
-      keywords: campaign.keywords,
+      keywords: effectiveKeywords,
       negativeKeywords: campaign.negativeKeywords,
     });
 
@@ -818,10 +1009,14 @@ export async function scanCampaignNow(params: {
       continue;
     }
 
-    stage1Qualified.push({ ...candidate, postedAt: freshness.postedAt });
+    stage1Qualified.push({
+      ...candidate,
+      contentText: prepared.contentForScoring,
+      postedAt: freshness.postedAt,
+    });
   }
 
-  const toScore = stage1Qualified.slice(0, 8);
+  const toScore = stage1Qualified.slice(0, 12);
   const aiEngine: CampaignScanReport["aiEngine"] = !canDraftReplies
     ? "intent_only_no_reply"
     : isGeminiConfigured()
@@ -852,10 +1047,11 @@ export async function scanCampaignNow(params: {
         uspHighlights: campaign.uspHighlights,
         icpPersona: campaign.icpPersona,
         competitors: campaign.competitors,
-        keywords: campaign.keywords,
+        keywords: effectiveKeywords,
         negativeKeywords: campaign.negativeKeywords,
         politeParticle: campaign.politeParticle,
         contactCtaText: campaign.contactCtaText,
+        replyLanguage: searchLocale,
       });
       intentScore = scored.intentScore;
       intentSummary = scored.intentSummary;

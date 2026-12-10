@@ -155,7 +155,12 @@ const UPGRADE_ERROR_CODES = new Set([
 function buildQuickSellKeywords(rawItemName: string): string[] {
   const parts = rawItemName
     .split(",")
-    .map((s) => s.trim())
+    .map((s) =>
+      s
+        .trim()
+        .replace(/^(?:ขาย|ปล่อยต่อ|ปล่อย|ส่งต่อ|sell|selling)\s+/i, "")
+        .trim(),
+    )
     .filter(Boolean);
 
   const keywords = new Set<string>();
@@ -164,14 +169,13 @@ function buildQuickSellKeywords(rawItemName: string): string[] {
     const tokens = part
       .split(/\s+/)
       .map((t) => t.trim())
-      .filter((t) => t.length >= 3 && !/^\d+$/.test(t));
+      .filter((t) => t.length >= 2 && !/^\d{4}$/.test(t) && !/^(มือหนึ่ง|มือสอง)$/i.test(t));
     if (tokens.length >= 2) {
+      // Keep multi-word brand+model bigram (e.g. "Honda Civic", "iPhone 15", "Rolex Submariner")
+      // instead of exploding to bare "Honda" which matches motorcycles & other models
       keywords.add(tokens.slice(0, 2).join(" "));
-    }
-    for (const token of tokens.slice(0, 2)) {
-      if (token.length >= 4) {
-        keywords.add(token);
-      }
+    } else if (tokens.length === 1 && tokens[0]!.length >= 3) {
+      keywords.add(tokens[0]!);
     }
   }
 
