@@ -22,6 +22,7 @@ export interface CampaignPlanLimits {
   rawPlanTier: string;
   passExpired: boolean;
   planLabelTh: string;
+  planLabelEn: string;
   canEnableAutoRadar: boolean;
   canLineAlert: boolean;
   canDraftReplies: boolean;
@@ -184,6 +185,9 @@ export function computeCampaignPlanLimits(
       planLabelTh: passExpired
         ? "Starter Search (ตั๋ว 30 วันหมดอายุแล้ว)"
         : FREE_TRIAL_PLAN.nameTh,
+      planLabelEn: passExpired
+        ? "Starter Search (30-Day Pass Expired)"
+        : FREE_TRIAL_PLAN.nameEn,
       canEnableAutoRadar: false,
       canLineAlert: false,
       canDraftReplies: false,
@@ -219,6 +223,7 @@ export function computeCampaignPlanLimits(
     rawPlanTier: workspace.planTier,
     passExpired: false,
     planLabelTh: spec.nameTh,
+    planLabelEn: spec.nameEn,
     canEnableAutoRadar: spec.canEnableAutoRadar,
     canLineAlert: spec.canLineAlert,
     canDraftReplies: spec.canDraftReplies,

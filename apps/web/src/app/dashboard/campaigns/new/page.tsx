@@ -50,6 +50,7 @@ interface PlanLimitsInfo {
   rawPlanTier: string;
   passExpired: boolean;
   planLabelTh: string;
+  planLabelEn?: string;
   canEnableAutoRadar: boolean;
   canLineAlert?: boolean;
   canDraftReplies?: boolean;
@@ -103,10 +104,10 @@ function getIntentBadgeMeta(
   };
 }
 
-function formatAlertTierLabel(minScore: number): string {
-  if (minScore >= 85) return "สูงมาก";
-  if (minScore >= 70) return "สูงขึ้นไป";
-  return "กลางขึ้นไป";
+function formatAlertTierLabel(minScore: number, isEn: boolean): string {
+  if (minScore >= 85) return isEn ? "Very High" : "สูงมาก";
+  if (minScore >= 70) return isEn ? "High & above" : "สูงขึ้นไป";
+  return isEn ? "Medium & above" : "กลางขึ้นไป";
 }
 
 interface CampaignScanReport {
@@ -134,7 +135,7 @@ interface CampaignScanReport {
   scansRemaining: number;
 }
 
-const DEFAULT_FORM = {
+const DEFAULT_FORM_TH = {
   productName: "",
   category: "สกินแคร์ / ความงาม",
   uspHighlights: "",
@@ -153,6 +154,13 @@ const DEFAULT_FORM = {
   maxPostAgeDays: 30,
 };
 
+const DEFAULT_FORM_EN = {
+  ...DEFAULT_FORM_TH,
+  category: "Skincare & Beauty",
+  negativeKeywords: "used, reseller, wholesale, replica",
+  politeParticle: "ครับ",
+};
+
 const UPGRADE_ERROR_CODES = new Set([
   "UPGRADE_REQUIRED",
   "QUOTA_EXHAUSTED",
@@ -163,17 +171,20 @@ const UPGRADE_ERROR_CODES = new Set([
   "PRODUCT_SWITCH_LIMIT_REACHED",
 ]);
 
-function formatThaiTimestamp(iso: string | null): string {
-  if (!iso) return "ยังไม่เคยสแกน";
+function formatLocalizedTimestamp(
+  iso: string | null,
+  isEn: boolean,
+): string {
+  if (!iso) return isEn ? "Never scanned" : "ยังไม่เคยสแกน";
   try {
-    return new Date(iso).toLocaleString("th-TH", {
+    return new Date(iso).toLocaleString(isEn ? "en-US" : "th-TH", {
       day: "numeric",
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
     });
   } catch {
-    return "เพิ่งสแกน";
+    return isEn ? "Just now" : "เพิ่งสแกน";
   }
 }
 
@@ -202,7 +213,36 @@ export default function CampaignManagementPage() {
     needsUpgrade: boolean;
   } | null>(null);
 
-  const [form, setForm] = useState(DEFAULT_FORM);
+  const [form, setForm] = useState(isEn ? DEFAULT_FORM_EN : DEFAULT_FORM_TH);
+
+  useEffect(() => {
+    if (editingId) return;
+    setForm((prev) => {
+      if (
+        isEn &&
+        prev.category === DEFAULT_FORM_TH.category &&
+        prev.negativeKeywords === DEFAULT_FORM_TH.negativeKeywords
+      ) {
+        return {
+          ...prev,
+          category: DEFAULT_FORM_EN.category,
+          negativeKeywords: DEFAULT_FORM_EN.negativeKeywords,
+        };
+      }
+      if (
+        !isEn &&
+        prev.category === DEFAULT_FORM_EN.category &&
+        prev.negativeKeywords === DEFAULT_FORM_EN.negativeKeywords
+      ) {
+        return {
+          ...prev,
+          category: DEFAULT_FORM_TH.category,
+          negativeKeywords: DEFAULT_FORM_TH.negativeKeywords,
+        };
+      }
+      return prev;
+    });
+  }, [isEn, editingId]);
 
   const loadCampaigns = useCallback(async () => {
     setLoadingList(true);
@@ -241,7 +281,7 @@ export default function CampaignManagementPage() {
 
   function resetFormToNew() {
     setEditingId(null);
-    setForm(DEFAULT_FORM);
+    setForm(isEn ? DEFAULT_FORM_EN : DEFAULT_FORM_TH);
     setErrorState(null);
   }
 
@@ -558,7 +598,7 @@ export default function CampaignManagementPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             <Plus className="h-3.5 w-3.5" />
-            สลับกลับโหมดสร้างใหม่
+            {isEn ? "Switch to Create New" : "สลับกลับโหมดสร้างใหม่"}
           </button>
         )}
       </div>
@@ -569,36 +609,47 @@ export default function CampaignManagementPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-lg bg-sky-50 px-2.5 py-1 font-bold text-sky-700">
-                แพ็กเกจ: {planLimits.planLabelTh}
+                {isEn
+                  ? `Plan: ${planLimits.planLabelEn ?? planLimits.planLabelTh}`
+                  : `แพ็กเกจ: ${planLimits.planLabelTh}`}
               </span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                โควตาแคมเปญ: {campaigns.length} / {planLimits.maxCampaigns}
+                {isEn
+                  ? `Campaigns: ${campaigns.length} / ${planLimits.maxCampaigns}`
+                  : `โควตาแคมเปญ: ${campaigns.length} / ${planLimits.maxCampaigns}`}
               </span>
               {planLimits.searchLimitPerWindow != null && (
                 <span className="rounded-lg bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">
-                  โควตากดค้นหารอบ {planLimits.searchWindowHours ?? 5} ชม.: เหลือ{" "}
-                  {planLimits.windowSearchesRemaining ??
-                    planLimits.searchLimitPerWindow}{" "}
-                  / {planLimits.searchLimitPerWindow} ครั้ง
+                  {isEn
+                    ? `${planLimits.searchWindowHours ?? 5}h Search Quota: ${planLimits.windowSearchesRemaining ?? planLimits.searchLimitPerWindow} / ${planLimits.searchLimitPerWindow} left`
+                    : `โควตากดค้นหารอบ ${planLimits.searchWindowHours ?? 5} ชม.: เหลือ ${planLimits.windowSearchesRemaining ?? planLimits.searchLimitPerWindow} / ${planLimits.searchLimitPerWindow} ครั้ง`}
                 </span>
               )}
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
                 {planLimits.canEnableAutoRadar
-                  ? `เฝ้ารอโพสต์ + LINE: ทุก ${planLimits.pollIntervalMinutes} นาที`
-                  : "เฝ้ารอโพสต์ + LINE: ปิดอยู่ (เฉพาะ Pro Radar ฿590+)"}
+                  ? isEn
+                    ? `24/7 Watch: Every ${planLimits.pollIntervalMinutes}m`
+                    : `เฝ้ารอโพสต์ + LINE: ทุก ${planLimits.pollIntervalMinutes} นาที`
+                  : isEn
+                    ? "24/7 Watch: Off (Pro Radar $19+)"
+                    : "เฝ้ารอโพสต์ + LINE: ปิดอยู่ (เฉพาะ Pro Radar ฿590+)"}
               </span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                เฝ้ากลุ่มเปิด FB:{" "}
+                {isEn ? "Public FB Groups: " : "เฝ้ากลุ่มเปิด FB: "}
                 {planLimits.maxDeepGroups > 0
-                  ? `สูงสุด ${planLimits.maxDeepGroups} กลุ่ม`
-                  : "เฉพาะ Pro Radar ฿590+"}
+                  ? isEn
+                    ? `Up to ${planLimits.maxDeepGroups} groups`
+                    : `สูงสุด ${planLimits.maxDeepGroups} กลุ่ม`
+                  : isEn
+                    ? "Pro Radar $19+"
+                    : "เฉพาะ Pro Radar ฿590+"}
               </span>
               {planLimits.maxProductSwitches !== null &&
                 planLimits.effectiveTier === "personal" && (
                   <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                    สิทธิ์สลับเปลี่ยนสินค้าคงเหลือ:{" "}
-                    {planLimits.productSwitchesRemaining} /{" "}
-                    {planLimits.maxProductSwitches} ครั้ง
+                    {isEn
+                      ? `Switches left: ${planLimits.productSwitchesRemaining} / ${planLimits.maxProductSwitches}`
+                      : `สิทธิ์สลับเปลี่ยนสินค้าคงเหลือ: ${planLimits.productSwitchesRemaining} / ${planLimits.maxProductSwitches} ครั้ง`}
                   </span>
                 )}
             </div>
@@ -616,7 +667,7 @@ export default function CampaignManagementPage() {
                   ) : (
                     <BellRing className="h-3.5 w-3.5" />
                   )}
-                  ทดสอบแจ้งเตือน LINE
+                  {isEn ? "Test Alert" : "ทดสอบแจ้งเตือน LINE"}
                 </button>
               )}
 
@@ -625,7 +676,7 @@ export default function CampaignManagementPage() {
                   href="/dashboard/billing"
                   className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
                 >
-                  อัปเกรดขยายโควตา
+                  {isEn ? "Upgrade Plan" : "อัปเกรดขยายโควตา"}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               )}
@@ -645,7 +696,7 @@ export default function CampaignManagementPage() {
               href="/dashboard/billing"
               className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
             >
-              ดูแพ็กเกจอัปเกรด
+              {isEn ? "View Upgrade Plans" : "ดูแพ็กเกจอัปเกรด"}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -664,10 +715,14 @@ export default function CampaignManagementPage() {
           <Loader2 className="h-5 w-5 shrink-0 animate-spin text-sky-600" />
           <div>
             <p className="font-bold">
-              กำลังสแกนหากลุ่ม Facebook และคัดกรองโพสต์ลูกค้าพร้อมซื้อ...
+              {isEn
+                ? "Searching Facebook groups and filtering ready-to-buy posts..."
+                : "กำลังสแกนหากลุ่ม Facebook และคัดกรองโพสต์ลูกค้าพร้อมซื้อ..."}
             </p>
             <p className="text-xs text-sky-700">
-              กรุณารอสักครู่ (ประมาณ 5–10 วินาที) อย่าเพิ่งปิดหน้านี้ครับ
+              {isEn
+                ? "Please wait 5–10 seconds — do not close this tab."
+                : "กรุณารอสักครู่ (ประมาณ 5–10 วินาที) อย่าเพิ่งปิดหน้านี้ครับ"}
             </p>
           </div>
         </div>
@@ -679,30 +734,50 @@ export default function CampaignManagementPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-bold text-sky-700">
-                ผลสแกนเรดาร์สดล่าสุด · แคมเปญ &ldquo;
-                {latestScanReport.productName}&rdquo;
+                {isEn ? (
+                  <>
+                    Latest Live Scan · Campaign &ldquo;
+                    {latestScanReport.productName}&rdquo;
+                  </>
+                ) : (
+                  <>
+                    ผลสแกนเรดาร์สดล่าสุด · แคมเปญ &ldquo;
+                    {latestScanReport.productName}&rdquo;
+                  </>
+                )}
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span>ดึงโพสต์จริง {latestScanReport.fetchedCount} รายการ</span>
+                <span>
+                  {isEn
+                    ? `Checked ${latestScanReport.fetchedCount} posts`
+                    : `ดึงโพสต์จริง ${latestScanReport.fetchedCount} รายการ`}
+                </span>
                 <span>·</span>
                 <strong className="text-emerald-700">
-                  บันทึกลูกค้าใหม่ {latestScanReport.newLeadsSavedCount} รายการ
+                  {isEn
+                    ? `Saved ${latestScanReport.newLeadsSavedCount} new buyers`
+                    : `บันทึกลูกค้าใหม่ ${latestScanReport.newLeadsSavedCount} รายการ`}
                 </strong>
                 <span>·</span>
                 <span>
-                  ข้ามโพสต์ซ้ำ {latestScanReport.duplicateSkippedCount} รายการ
+                  {isEn
+                    ? `Skipped ${latestScanReport.duplicateSkippedCount} duplicates`
+                    : `ข้ามโพสต์ซ้ำ ${latestScanReport.duplicateSkippedCount} รายการ`}
                 </span>
                 <span>·</span>
                 <span>
-                  กรองสแปม/ไม่ตรงออก {latestScanReport.filteredNoiseCount} รายการ
+                  {isEn
+                    ? `Filtered ${latestScanReport.filteredNoiseCount} noise posts`
+                    : `กรองสแปม/ไม่ตรงออก ${latestScanReport.filteredNoiseCount} รายการ`}
                 </span>
                 {latestScanReport.lineAlertReport &&
                   latestScanReport.lineAlertReport.sentCount > 0 && (
                     <>
                       <span>·</span>
                       <strong className="text-sky-700">
-                        ส่งเข้า LINE แล้ว{" "}
-                        {latestScanReport.lineAlertReport.sentCount} รายการ
+                        {isEn
+                          ? `Sent ${latestScanReport.lineAlertReport.sentCount} alerts`
+                          : `ส่งเข้า LINE แล้ว ${latestScanReport.lineAlertReport.sentCount} รายการ`}
                       </strong>
                     </>
                   )}
@@ -719,7 +794,7 @@ export default function CampaignManagementPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
             >
               <Inbox className="h-3.5 w-3.5" />
-              เปิดถาดลูกค้าพร้อมซื้อ
+              {isEn ? "Open Buyer Leads" : "เปิดถาดลูกค้าพร้อมซื้อ"}
             </Link>
           </div>
 
@@ -733,7 +808,8 @@ export default function CampaignManagementPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-700">
                       {lead.platform.toUpperCase()} ·{" "}
-                      {lead.groupOrSourceName ?? "โพสต์สาธารณะ"}
+                      {lead.groupOrSourceName ??
+                        (isEn ? "Public Group" : "โพสต์สาธารณะ")}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-bold ${
@@ -756,7 +832,7 @@ export default function CampaignManagementPage() {
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
                     <span className="line-clamp-1 text-slate-500">
-                      AI สรุป: {lead.intentSummary}
+                      {isEn ? "AI Summary:" : "AI สรุป:"} {lead.intentSummary}
                     </span>
                     <a
                       href={lead.postUrl}
@@ -764,7 +840,7 @@ export default function CampaignManagementPage() {
                       rel="noreferrer"
                       className="inline-flex shrink-0 items-center gap-1 font-bold text-sky-600 hover:underline"
                     >
-                      ดูโพสต์จริง
+                      {isEn ? "View Post" : "ดูโพสต์จริง"}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
@@ -779,18 +855,22 @@ export default function CampaignManagementPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-800">
-            รายการแคมเปญของคุณ ({campaigns.length})
+            {isEn
+              ? `Your Saved Campaigns (${campaigns.length})`
+              : `รายการแคมเปญของคุณ (${campaigns.length})`}
           </h2>
         </div>
 
         {loadingList ? (
           <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-6 text-sm font-medium text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
-            กำลังโหลดรายการแคมเปญ...
+            {isEn ? "Loading campaigns..." : "กำลังโหลดรายการแคมเปญ..."}
           </div>
         ) : campaigns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 p-6 text-center text-sm text-slate-500">
-            ยังไม่มีแคมเปญที่บันทึกไว้ กรอกฟอร์มด้านล่างเพื่อสร้างแคมเปญสินค้าแรกของคุณได้เลย
+            {isEn
+              ? "No campaigns saved yet — fill out the form below to create your first Page / Shop campaign."
+              : "ยังไม่มีแคมเปญที่บันทึกไว้ กรอกฟอร์มด้านล่างเพื่อสร้างแคมเปญสินค้าแรกของคุณได้เลย"}
           </div>
         ) : (
           <div className="grid gap-3">
@@ -821,17 +901,23 @@ export default function CampaignManagementPage() {
                         {item.radarEnabled ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            บอทเฝ้า 24 ชม. (ทุก {item.pollIntervalMinutes} นาที)
+                            {isEn
+                              ? `24/7 Watch (Every ${item.pollIntervalMinutes}m)`
+                              : `บอทเฝ้า 24 ชม. (ทุก ${item.pollIntervalMinutes} นาที)`}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                            แคมเปญร่าง / ปิดบอทอัตโนมัติ
+                            {isEn
+                              ? "Manual Mode / Auto-Watch Off"
+                              : "แคมเปญร่าง / ปิดบอทอัตโนมัติ"}
                           </span>
                         )}
                       </div>
 
                       <p className="font-body line-clamp-2 text-xs text-slate-600">
-                        <strong className="text-slate-700">จุดขาย:</strong>{" "}
+                        <strong className="text-slate-700">
+                          {isEn ? "Key USPs:" : "จุดขาย:"}
+                        </strong>{" "}
                         {item.uspHighlights}
                       </p>
 
@@ -846,13 +932,16 @@ export default function CampaignManagementPage() {
                         ))}
                         {item.targetGroupUrls.length > 0 && (
                           <span className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                            เจาะลึก {item.targetGroupUrls.length} กลุ่ม FB
+                            {isEn
+                              ? `Watching ${item.targetGroupUrls.length} FB Groups`
+                              : `เจาะลึก ${item.targetGroupUrls.length} กลุ่ม FB`}
                           </span>
                         )}
                         <span className="text-[11px] text-slate-400">
-                          · แจ้งเตือนระดับ{" "}
-                          {formatAlertTierLabel(item.minAlertScore)} · สแกนล่าสุด:{" "}
-                          {formatThaiTimestamp(item.lastPolledAt)}
+                          · {isEn ? "Alert tier:" : "แจ้งเตือนระดับ"}{" "}
+                          {formatAlertTierLabel(item.minAlertScore, isEn)} ·{" "}
+                          {isEn ? "Last scanned:" : "สแกนล่าสุด:"}{" "}
+                          {formatLocalizedTimestamp(item.lastPolledAt, isEn)}
                         </span>
                       </div>
                     </div>
@@ -867,12 +956,12 @@ export default function CampaignManagementPage() {
                         {isScanning ? (
                           <>
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            กำลังสแกนโซเชียล...
+                            {isEn ? "Searching..." : "กำลังสแกนโซเชียล..."}
                           </>
                         ) : (
                           <>
                             <Search className="h-3.5 w-3.5" />
-                            สแกนหาลูกค้าทันที
+                            {isEn ? "Search Now" : "สแกนหาลูกค้าทันที"}
                           </>
                         )}
                       </button>
@@ -892,7 +981,13 @@ export default function CampaignManagementPage() {
                         ) : (
                           <Power className="h-3.5 w-3.5" />
                         )}
-                        {item.radarEnabled ? "พักบอท 24 ชม." : "เปิดบอท 24 ชม."}
+                        {item.radarEnabled
+                          ? isEn
+                            ? "Pause 24/7 Watch"
+                            : "พักบอท 24 ชม."
+                          : isEn
+                            ? "Enable 24/7 Watch"
+                            : "เปิดบอท 24 ชม."}
                       </button>
 
                       <button
@@ -902,7 +997,7 @@ export default function CampaignManagementPage() {
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
-                        แก้ไข
+                        {isEn ? "Edit" : "แก้ไข"}
                       </button>
 
                       <button
@@ -916,7 +1011,7 @@ export default function CampaignManagementPage() {
                         ) : (
                           <Trash2 className="h-3.5 w-3.5" />
                         )}
-                        ลบ
+                        {isEn ? "Delete" : "ลบ"}
                       </button>
                     </div>
                   </div>
@@ -936,14 +1031,26 @@ export default function CampaignManagementPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              {editingId ? "แก้ไขข้อมูลแคมเปญสินค้า" : "สร้างแคมเปญสินค้าใหม่"}
+              {isEn
+                ? editingId
+                  ? "Edit Campaign Details"
+                  : "Create New Page / Shop Campaign"
+                : editingId
+                  ? "แก้ไขข้อมูลแคมเปญสินค้า"
+                  : "สร้างแคมเปญสินค้าใหม่"}
             </h2>
             <p className="text-xs text-slate-500">
               {editingId
-                ? "ปรับปรุงคำค้นหา จุดขาย หรือโทนข้อความของแคมเปญที่เลือก"
+                ? isEn
+                  ? "Update keywords, USPs, or default reply tone for this campaign."
+                  : "ปรับปรุงคำค้นหา จุดขาย หรือโทนข้อความของแคมเปญที่เลือก"
                 : reachedMaxCampaigns
-                  ? `คุณใช้โควตาแคมเปญครบ ${planLimits?.maxCampaigns}/${planLimits?.maxCampaigns} แคมเปญแล้ว สามารถกด "แก้ไข" แคมเปญด้านบน หรืออัปเกรดแพ็กเกจเพื่อเพิ่มแคมเปญ`
-                  : "กรอกรายละเอียดแต่ละช่องเพื่อให้ AI วิเคราะห์เจตนาคนซื้อได้แม่นยำที่สุด"}
+                  ? isEn
+                    ? `You have used ${planLimits?.maxCampaigns}/${planLimits?.maxCampaigns} campaigns on your current plan. Edit an existing campaign above or upgrade to add more.`
+                    : `คุณใช้โควตาแคมเปญครบ ${planLimits?.maxCampaigns}/${planLimits?.maxCampaigns} แคมเปญแล้ว สามารถกด "แก้ไข" แคมเปญด้านบน หรืออัปเกรดแพ็กเกจเพื่อเพิ่มแคมเปญ`
+                  : isEn
+                    ? "Fill in your product details so AI can accurately score buyer intent and draft tailored replies."
+                    : "กรอกรายละเอียดแต่ละช่องเพื่อให้ AI วิเคราะห์เจตนาคนซื้อได้แม่นยำที่สุด"}
             </p>
           </div>
 
@@ -954,7 +1061,7 @@ export default function CampaignManagementPage() {
               className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-3.5 w-3.5" />
-              ยกเลิกการแก้ไข
+              {isEn ? "Cancel Edit" : "ยกเลิกการแก้ไข"}
             </button>
           )}
         </div>
@@ -962,11 +1069,15 @@ export default function CampaignManagementPage() {
         <div className="grid gap-5 md:grid-cols-2">
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              1. ชื่อสินค้า / แบรนด์ *
+              {isEn ? "1. Product / Brand Name *" : "1. ชื่อสินค้า / แบรนด์ *"}
             </label>
             <input
               required
-              placeholder="เช่น เซรั่มลดรอยสิว ClearSkin"
+              placeholder={
+                isEn
+                  ? "e.g. ClearSkin Dark-Spot Serum"
+                  : "เช่น เซรั่มลดรอยสิว ClearSkin"
+              }
               value={form.productName}
               onChange={(e) =>
                 setForm({ ...form, productName: e.target.value })
@@ -977,7 +1088,7 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              2. หมวดหมู่ธุรกิจ *
+              {isEn ? "2. Business Category *" : "2. หมวดหมู่ธุรกิจ *"}
             </label>
             <input
               required
@@ -990,12 +1101,18 @@ export default function CampaignManagementPage() {
 
         <div>
           <label className="block text-sm font-bold text-slate-800">
-            3. จุดขายหลักที่เหนือกว่าคู่แข่ง (USP Highlights) *
+            {isEn
+              ? "3. Key Selling Points & Pricing (USP Highlights) *"
+              : "3. จุดขายหลักที่เหนือกว่าคู่แข่ง (USP Highlights) *"}
           </label>
           <textarea
             required
             rows={3}
-            placeholder="เช่น ไม่มีน้ำหอมและแอลกอฮอล์ ผิวแพ้ง่ายใช้ได้ไม่แสบ รอยดำจางใน 14 วัน ราคาขวดละ 490 บาท"
+            placeholder={
+              isEn
+                ? "e.g. 100% fragrance-free & alcohol-free, gentle on reactive skin, fades dark marks in 14 days, $28 per bottle"
+                : "เช่น ไม่มีน้ำหอมและแอลกอฮอล์ ผิวแพ้ง่ายใช้ได้ไม่แสบ รอยดำจางใน 14 วัน ราคาขวดละ 490 บาท"
+            }
             value={form.uspHighlights}
             onChange={(e) =>
               setForm({ ...form, uspHighlights: e.target.value })
@@ -1006,12 +1123,18 @@ export default function CampaignManagementPage() {
 
         <div>
           <label className="block text-sm font-bold text-slate-800">
-            4. ลักษณะกลุ่มลูกค้าเป้าหมาย & ปัญหาที่เขามักโพสต์ถาม (ICP Persona) *
+            {isEn
+              ? "4. Ideal Customer Persona & Common Questions (ICP) *"
+              : "4. ลักษณะกลุ่มลูกค้าเป้าหมาย & ปัญหาที่เขามักโพสต์ถาม (ICP Persona) *"}
           </label>
           <textarea
             required
             rows={3}
-            placeholder="เช่น วัยรุ่นและวัยทำงานที่เป็นสิวซ้ำซาก ผิวระคายเคืองง่าย กำลังหาสกินแคร์กู้ผิวหรือบ่นว่าใช้ตัวอื่นแล้วแพ้"
+            placeholder={
+              isEn
+                ? "e.g. Adults with sensitive acne-prone skin asking for gentle dark-spot serums that don't sting or cause breakouts"
+                : "เช่น วัยรุ่นและวัยทำงานที่เป็นสิวซ้ำซาก ผิวระคายเคืองง่าย กำลังหาสกินแคร์กู้ผิวหรือบ่นว่าใช้ตัวอื่นแล้วแพ้"
+            }
             value={form.icpPersona}
             onChange={(e) => setForm({ ...form, icpPersona: e.target.value })}
             className="font-body mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
@@ -1021,11 +1144,17 @@ export default function CampaignManagementPage() {
         <div className="grid gap-5 md:grid-cols-2">
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              5. คำค้นหาดักจับลูกค้า (Keywords — คั่นด้วยลูกน้ำ) *
+              {isEn
+                ? "5. Buyer Search Keywords (Comma-separated) *"
+                : "5. คำค้นหาดักจับลูกค้า (Keywords — คั่นด้วยลูกน้ำ) *"}
             </label>
             <input
               required
-              placeholder="แนะนำเซรั่ม, ลดรอยสิว, ผิวแพ้ง่ายใช้อะไรดี"
+              placeholder={
+                isEn
+                  ? "dark spot serum, sensitive skin serum, post acne redness"
+                  : "แนะนำเซรั่ม, ลดรอยสิว, ผิวแพ้ง่ายใช้อะไรดี"
+              }
               value={form.keywords}
               onChange={(e) => setForm({ ...form, keywords: e.target.value })}
               className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
@@ -1034,7 +1163,9 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              6. คำต้องห้ามเพื่อตัดโพสต์ขยะ (Negative Keywords)
+              {isEn
+                ? "6. Negative Keywords to Exclude Noise"
+                : "6. คำต้องห้ามเพื่อตัดโพสต์ขยะ (Negative Keywords)"}
             </label>
             <input
               value={form.negativeKeywords}
@@ -1046,13 +1177,15 @@ export default function CampaignManagementPage() {
           </div>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div
+          className={`grid gap-5 ${isEn ? "md:grid-cols-2" : "md:grid-cols-3"}`}
+        >
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              7. รายชื่อคู่แข่งในตลาด
+              {isEn ? "7. Market Competitors" : "7. รายชื่อคู่แข่งในตลาด"}
             </label>
             <input
-              placeholder="แบรนด์ A, แบรนด์ B"
+              placeholder={isEn ? "Brand A, Brand B" : "แบรนด์ A, แบรนด์ B"}
               value={form.competitors}
               onChange={(e) =>
                 setForm({ ...form, competitors: e.target.value })
@@ -1063,7 +1196,7 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              8. โทนคำตอบหลักของ AI
+              {isEn ? "8. Default AI Reply Tone" : "8. โทนคำตอบหลักของ AI"}
             </label>
             <select
               value={form.defaultTone}
@@ -1078,34 +1211,50 @@ export default function CampaignManagementPage() {
               }
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
             >
-              <option value="user_review">รีวิวผู้ใช้จริงเนียนๆ (แนะนำ)</option>
-              <option value="expert_guru">กูรูผู้เชี่ยวชาญให้ความรู้</option>
-              <option value="polite_admin">แอดมินร้านแนะนำสุภาพ</option>
+              <option value="user_review">
+                {isEn
+                  ? "Natural Peer Review (Recommended)"
+                  : "รีวิวผู้ใช้จริงเนียนๆ (แนะนำ)"}
+              </option>
+              <option value="expert_guru">
+                {isEn
+                  ? "Helpful Domain Expert"
+                  : "กูรูผู้เชี่ยวชาญให้ความรู้"}
+              </option>
+              <option value="polite_admin">
+                {isEn
+                  ? "Friendly Brand / Shop Admin"
+                  : "แอดมินร้านแนะนำสุภาพ"}
+              </option>
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-bold text-slate-800">
-              9. คำลงท้ายประจำแบรนด์
-            </label>
-            <select
-              value={form.politeParticle}
-              onChange={(e) =>
-                setForm({ ...form, politeParticle: e.target.value })
-              }
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
-            >
-              <option value="ค่ะ">ค่ะ</option>
-              <option value="ครับ">ครับ</option>
-              <option value="นะค้า">นะค้า</option>
-            </select>
-          </div>
+          {!isEn && (
+            <div>
+              <label className="block text-sm font-bold text-slate-800">
+                9. คำลงท้ายประจำแบรนด์
+              </label>
+              <select
+                value={form.politeParticle}
+                onChange={(e) =>
+                  setForm({ ...form, politeParticle: e.target.value })
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
+              >
+                <option value="ค่ะ">ค่ะ</option>
+                <option value="ครับ">ครับ</option>
+                <option value="นะค้า">นะค้า</option>
+              </select>
+            </div>
+          )}
         </div>
 
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="block text-sm font-bold text-slate-800">
-              10. ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิดสาธารณะเท่านั้น)
+              {isEn
+                ? "9. Target Facebook Group URLs to Watch (*Public groups only)"
+                : "10. ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิดสาธารณะเท่านั้น)"}
             </label>
             {deepGroupsLocked ? (
               <Link
@@ -1113,24 +1262,34 @@ export default function CampaignManagementPage() {
                 className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
               >
                 <Lock className="h-3 w-3" />
-                ปลดล็อกในแพ็กเกจ Pro Radar (฿590/เดือน)
+                {isEn
+                  ? "Unlock on Pro Radar ($19/month)"
+                  : "ปลดล็อกในแพ็กเกจ Pro Radar (฿590/เดือน)"}
               </Link>
             ) : (
               <span className="text-xs font-semibold text-sky-700">
-                ใส่ได้สูงสุด {planLimits?.maxDeepGroups} กลุ่มเปิด
+                {isEn
+                  ? `Up to ${planLimits?.maxDeepGroups} public groups`
+                  : `ใส่ได้สูงสุด ${planLimits?.maxDeepGroups} กลุ่มเปิด`}
               </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            ค่าเริ่มต้นระบบจะค้นหาโพสต์สาธารณะทั่ว Facebook ให้อัตโนมัติ และหากระบุลิงก์กลุ่ม ระบบจะเฝ้ารอโพสต์ใหม่ในกลุ่มนั้นโดยตรง (*รองรับเฉพาะกลุ่มเปิดสาธารณะ Public Group เท่านั้น)
+            {isEn
+              ? "By default, SellScout searches public Facebook communities automatically. Add specific group URLs here to monitor them directly (*Public Facebook Groups only)."
+              : "ค่าเริ่มต้นระบบจะค้นหาโพสต์สาธารณะทั่ว Facebook ให้อัตโนมัติ และหากระบุลิงก์กลุ่ม ระบบจะเฝ้ารอโพสต์ใหม่ในกลุ่มนั้นโดยตรง (*รองรับเฉพาะกลุ่มเปิดสาธารณะ Public Group เท่านั้น)"}
           </p>
           <textarea
             rows={2}
             disabled={deepGroupsLocked && form.targetGroupUrls.trim() === ""}
             placeholder={
               deepGroupsLocked
-                ? "ฟีเจอร์ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิด) เปิดให้ในแพ็กเกจ Pro Radar (฿590) และ Page & Business (฿1,990)"
-                : "เช่น https://www.facebook.com/groups/skincarethailand (บรรทัดละ 1 ลิงก์)"
+                ? isEn
+                  ? "Target public Facebook group monitoring is available on Pro Radar ($19/mo) and Page & Business ($59/mo)"
+                  : "ฟีเจอร์ใส่ลิงก์กลุ่ม Facebook ที่ต้องการเฝ้ารอ (*เฉพาะกลุ่มเปิด) เปิดให้ในแพ็กเกจ Pro Radar (฿590) และ Page & Business (฿1,990)"
+                : isEn
+                  ? "e.g. https://www.facebook.com/groups/skincarecommunity (1 URL per line)"
+                  : "เช่น https://www.facebook.com/groups/skincarethailand (บรรทัดละ 1 ลิงก์)"
             }
             value={form.targetGroupUrls}
             onChange={(e) =>
@@ -1143,10 +1302,16 @@ export default function CampaignManagementPage() {
         <div className="grid gap-5 md:grid-cols-4">
           <div className="md:col-span-2">
             <label className="block text-sm font-bold text-slate-800">
-              11. ช่องทางติดต่อท้ายข้อความ (เลือกใส่หรือไม่ใส่ก็ได้)
+              {isEn
+                ? "10. Contact CTA Appended to Replies (Optional)"
+                : "11. ช่องทางติดต่อท้ายข้อความ (เลือกใส่หรือไม่ใส่ก็ได้)"}
             </label>
             <input
-              placeholder="เช่น พิกัดเพจ ClearSkin Official หรือ LINE @clearskin"
+              placeholder={
+                isEn
+                  ? "e.g. DM ClearSkin Official or visit clearskin.example"
+                  : "เช่น พิกัดเพจ ClearSkin Official หรือ LINE @clearskin"
+              }
               value={form.contactCtaText}
               onChange={(e) =>
                 setForm({ ...form, contactCtaText: e.target.value })
@@ -1157,7 +1322,7 @@ export default function CampaignManagementPage() {
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              12. แจ้งเตือนเข้า LINE
+              {isEn ? "11. Instant Alert Threshold" : "12. แจ้งเตือนเข้า LINE"}
             </label>
             <select
               value={
@@ -1175,15 +1340,21 @@ export default function CampaignManagementPage() {
               }
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
             >
-              <option value={85}>เฉพาะ &ldquo;สูงมาก&rdquo;</option>
-              <option value={70}>ระดับ &ldquo;สูง&rdquo; ขึ้นไป</option>
-              <option value={55}>ระดับ &ldquo;กลาง&rdquo; ขึ้นไป</option>
+              <option value={85}>
+                {isEn ? '"Very High" only' : 'เฉพาะ "สูงมาก"'}
+              </option>
+              <option value={70}>
+                {isEn ? '"High" & above' : 'ระดับ "สูง" ขึ้นไป'}
+              </option>
+              <option value={55}>
+                {isEn ? '"Medium" & above' : 'ระดับ "กลาง" ขึ้นไป'}
+              </option>
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-bold text-slate-800">
-              13. ช่วงเวลาของโพสต์
+              {isEn ? "12. Max Post Age" : "13. ช่วงเวลาของโพสต์"}
             </label>
             <select
               value={form.maxPostAgeDays}
@@ -1195,19 +1366,40 @@ export default function CampaignManagementPage() {
               }
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-sky-400"
             >
-              <option value={7}>ไม่เกิน 7 วัน</option>
-              <option value={14}>ไม่เกิน 14 วัน</option>
-              <option value={30}>ไม่เกิน 1 เดือน (แนะนำ)</option>
-              <option value={90}>ไม่เกิน 3 เดือน</option>
-              <option value={3650}>ไม่จำกัดเวลา</option>
+              <option value={7}>
+                {isEn ? "Within 7 days" : "ไม่เกิน 7 วัน"}
+              </option>
+              <option value={14}>
+                {isEn ? "Within 14 days" : "ไม่เกิน 14 วัน"}
+              </option>
+              <option value={30}>
+                {isEn
+                  ? "Within 1 month (Recommended)"
+                  : "ไม่เกิน 1 เดือน (แนะนำ)"}
+              </option>
+              <option value={90}>
+                {isEn ? "Within 3 months" : "ไม่เกิน 3 เดือน"}
+              </option>
+              <option value={3650}>
+                {isEn ? "Any time" : "ไม่จำกัดเวลา"}
+              </option>
             </select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
           <p className="text-xs text-slate-500">
-            แจ้งเตือนเข้า LINE ทันทีเมื่อพบโพสต์ที่มีโอกาสซื้อระดับ{" "}
-            <strong>{formatAlertTierLabel(form.minAlertScore)}</strong>
+            {isEn ? (
+              <>
+                Sends instant alerts when buyer intent is{" "}
+                <strong>{formatAlertTierLabel(form.minAlertScore, true)}</strong>
+              </>
+            ) : (
+              <>
+                แจ้งเตือนเข้า LINE ทันทีเมื่อพบโพสต์ที่มีโอกาสซื้อระดับ{" "}
+                <strong>{formatAlertTierLabel(form.minAlertScore, false)}</strong>
+              </>
+            )}
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1221,7 +1413,9 @@ export default function CampaignManagementPage() {
                 className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
               >
                 <Lock className="h-3.5 w-3.5" />
-                เปิดบอทเฝ้า 24 ชม. (ต้องอัปเกรด)
+                {isEn
+                  ? "Enable 24/7 Watch (Upgrade)"
+                  : "เปิดบอทเฝ้า 24 ชม. (ต้องอัปเกรด)"}
               </button>
             )}
 
@@ -1236,12 +1430,20 @@ export default function CampaignManagementPage() {
                 <Save className="h-4 w-4" />
               )}
               {submitting
-                ? "กำลังบันทึก..."
+                ? isEn
+                  ? "Saving..."
+                  : "กำลังบันทึก..."
                 : editingId
-                  ? "บันทึกการแก้ไขแคมเปญ"
+                  ? isEn
+                    ? "Save Campaign Changes"
+                    : "บันทึกการแก้ไขแคมเปญ"
                   : planLimits?.canEnableAutoRadar
-                    ? "บันทึกและเปิดเรดาร์เฝ้า 24 ชม."
-                    : "บันทึกข้อมูลแคมเปญ (โหมดร่าง)"}
+                    ? isEn
+                      ? "Save & Start 24/7 Watch"
+                      : "บันทึกและเปิดเรดาร์เฝ้า 24 ชม."
+                    : isEn
+                      ? "Save Campaign (Manual Search)"
+                      : "บันทึกข้อมูลแคมเปญ (โหมดร่าง)"}
             </button>
           </div>
         </div>

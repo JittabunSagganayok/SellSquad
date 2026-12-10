@@ -154,7 +154,7 @@ export default async function LandingPage() {
         </p>
 
         {/* Authentic Social Media Platform Logos Showcase */}
-        <SocialPlatformShowcase />
+        <SocialPlatformShowcase locale={locale} />
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
           <a
@@ -185,7 +185,10 @@ export default async function LandingPage() {
         {/* Social proof bar */}
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-500">
           <div className="flex -space-x-2">
-            {["ก", "น", "พ", "ม", "อ"].map((ch, idx) => (
+            {(isEn
+              ? ["A", "M", "J", "S", "K"]
+              : ["ก", "น", "พ", "ม", "อ"]
+            ).map((ch, idx) => (
               <div
                 key={ch}
                 className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-slate-100 to-slate-200 text-xs font-bold text-slate-700 shadow-xs"
@@ -200,7 +203,11 @@ export default async function LandingPage() {
               <Star key={i} className="h-4 w-4 fill-current" />
             ))}
           </div>
-          <span>รองรับทั้งคนขายแบรนด์เนม/รถมือสอง ร้านค้าออนไลน์ คลินิก และเอเจนซี่</span>
+          <span>
+            {isEn
+              ? "Built for watch & car resellers, e-commerce brands, clinics, and agencies"
+              : "รองรับทั้งคนขายแบรนด์เนม/รถมือสอง ร้านค้าออนไลน์ คลินิก และเอเจนซี่"}
+          </span>
         </div>
       </section>
 
@@ -215,69 +222,98 @@ export default async function LandingPage() {
               YOUR 4-IN-1 AI MARKETING &amp; SALES SQUAD
             </p>
             <h2 className="mt-2 text-3xl leading-[1.3] font-bold tracking-tight text-slate-900 md:text-5xl md:leading-[1.26]">
-              เหมือนมีพนักงานการตลาดและทีมขายมือโปร{" "}
-              <span className="primary-text-gradient">4 ตำแหน่ง</span> ในเว็บเดียว
+              {isEn ? (
+                <>
+                  Like Having a Full{" "}
+                  <span className="primary-text-gradient">
+                    4-Role Sales Team
+                  </span>{" "}
+                  in One Workspace
+                </>
+              ) : (
+                <>
+                  เหมือนมีพนักงานการตลาดและทีมขายมือโปร{" "}
+                  <span className="primary-text-gradient">4 ตำแหน่ง</span> ในเว็บเดียว
+                </>
+              )}
             </h2>
             <p className="font-body mt-4 text-lg text-slate-500">
-              แบ่งหน้าที่ชัดเจนตั้งแต่ต้นน้ำหาลูกค้า กลางน้ำป้ายยา ส่ง Inbox Auto ปิดการขาย ไปจนถึงทำคลิปโฆษณา
+              {isEn
+                ? "From 24/7 buyer discovery and natural comment replies to automated inbox closing and UGC ad creation."
+                : "แบ่งหน้าที่ชัดเจนตั้งแต่ต้นน้ำหาลูกค้า กลางน้ำป้ายยา ส่ง Inbox Auto ปิดการขาย ไปจนถึงทำคลิปโฆษณา"}
             </p>
           </ScrollReveal>
 
           <div id="workflow" className="mt-20 space-y-24">
-            {/* Block 1: Social Radar -> LINE Flex Alert */}
+            {/* Block 1: Social Radar -> Instant Alert */}
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <ScrollReveal direction="left">
                 <div className="inline-flex items-center gap-2 rounded-xl bg-sky-50 px-3.5 py-1.5 text-xs font-bold text-sky-700">
                   <Radar className="h-4 w-4" />
-                  พนักงานคนที่ 1 · นักสืบหาลูกค้าโซเชียล 24 ชม.
+                  {isEn
+                    ? "Role 1 · 24/7 Social Buyer Scout"
+                    : "พนักงานคนที่ 1 · นักสืบหาลูกค้าโซเชียล 24 ชม."}
                 </div>
                 <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
-                  จับทุกโพสต์ที่คนกำลังถามหาสินค้าคุณ แล้วเด้งเข้า LINE ทันที
+                  {isEn
+                    ? "Catch every post where someone is actively looking to buy what you sell"
+                    : "จับทุกโพสต์ที่คนกำลังถามหาสินค้าคุณ แล้วเด้งเข้า LINE ทันที"}
                 </h3>
                 <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
-                  ระบบกวาดโพสต์สาธารณะจากกลุ่มซื้อขายและชุมชนบน Facebook ตลอด 24 ชั่วโมง
-                  ตัดโพสต์ขายของ อู่ซ่อม และอะไหล่ที่ไม่เกี่ยวทิ้งให้อัตโนมัติ แล้วคัดเฉพาะคนที่มีโอกาสซื้อจริงส่งตรงเข้า
-                  LINE Official Account ของคุณ
+                  {isEn
+                    ? "SellScout continuously monitors public Facebook buy/sell groups and communities 24/7—automatically filtering out dealer spam, spare parts, and off-topic posts so only genuine buyers reach your inbox."
+                    : "ระบบกวาดโพสต์สาธารณะจากกลุ่มซื้อขายและชุมชนบน Facebook ตลอด 24 ชั่วโมง ตัดโพสต์ขายของ อู่ซ่อม และอะไหล่ที่ไม่เกี่ยวทิ้งให้อัตโนมัติ แล้วคัดเฉพาะคนที่มีโอกาสซื้อจริงส่งตรงเข้า LINE Official Account ของคุณ"}
                 </p>
                 <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    กรองโพสต์ขายของ/รับตัวแทนออกอัตโนมัติ ไม่เปลืองโควตา
+                    {isEn
+                      ? "Automatically blocks seller ads, stolen/replica posts, and irrelevant noise"
+                      : "กรองโพสต์ขายของ/รับตัวแทนออกอัตโนมัติ ไม่เปลืองโควตา"}
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    AI แยกเกณฑ์ระดับโอกาสซื้อแม่นยำ (สูงมาก / สูง / กลาง) รายโพสต์
+                    {isEn
+                      ? "Calibrated AI intent scoring (Very High / High / Medium) per post"
+                      : "AI แยกเกณฑ์ระดับโอกาสซื้อแม่นยำ (สูงมาก / สูง / กลาง) รายโพสต์"}
                   </li>
                 </ul>
               </ScrollReveal>
 
-              {/* Authentic Facebook Group Post -> LINE OA Flex Alert */}
+              {/* Authentic Facebook Group Post -> Alert */}
               <ScrollReveal direction="right" delayMs={120}>
-                <FbRadarToLineMockup />
+                <FbRadarToLineMockup locale={locale} />
               </ScrollReveal>
             </div>
 
-            {/* Block 2: AI Natural Thai Comment Responder */}
+            {/* Block 2: AI Natural Comment Responder */}
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <ScrollReveal direction="left" delayMs={120} className="order-2 lg:order-1">
-                <FbCommentThreadMockup />
+                <FbCommentThreadMockup locale={locale} />
               </ScrollReveal>
 
               <ScrollReveal direction="right" className="order-1 lg:order-2">
                 <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700">
                   <MessageSquareHeart className="h-4 w-4" />
-                  พนักงานคนที่ 2 · แอดมิน AI ตอบคอมเมนต์ป้ายยา
+                  {isEn
+                    ? "Role 2 · AI Comment Reply Drafter"
+                    : "พนักงานคนที่ 2 · แอดมิน AI ตอบคอมเมนต์ป้ายยา"}
                 </div>
                 <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
-                  ร่างคอมเมนต์ภาษาไทยเป็นธรรมชาติ ไม่แข็งเหมือนบอทแปล
+                  {isEn
+                    ? "Draft authentic, helpful replies that never sound like a spam bot"
+                    : "ร่างคอมเมนต์ภาษาไทยเป็นธรรมชาติ ไม่แข็งเหมือนบอทแปล"}
                 </h3>
                 <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
-                  AI อ่านบริบทโพสต์และคำถามของลูกค้าอย่างเข้าใจ แล้วสร้างคำตอบป้ายยาที่เข้ากับจุดขายร้านคุณได้ถึง 3 โทน
-                  พร้อมตอบกลับอัตโนมัติหรือเลือกอนุมัติก่อนโพสต์ได้ทันทีโดยไม่ต้องเปิดคอมค้างไว้
+                  {isEn
+                    ? "Our AI reads the buyer's exact question and generates 3 natural reply angles tailored to your product's USPs—ready to copy and post in one click."
+                    : "AI อ่านบริบทโพสต์และคำถามของลูกค้าอย่างเข้าใจ แล้วสร้างคำตอบป้ายยาที่เข้ากับจุดขายร้านคุณได้ถึง 3 โทน พร้อมตอบกลับอัตโนมัติหรือเลือกอนุมัติก่อนโพสต์ได้ทันทีโดยไม่ต้องเปิดคอมค้างไว้"}
                 </p>
                 <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-semibold text-emerald-700">
                   <ShieldCheck className="h-4 w-4" />
-                  รองรับคำลงท้าย ครับ / ค่ะ / นะค้า ตามบุคลิกแบรนด์
+                  {isEn
+                    ? "Switch seamlessly between Peer Review, Expert Advice, and Friendly Seller tones"
+                    : "รองรับคำลงท้าย ครับ / ค่ะ / นะค้า ตามบุคลิกแบรนด์"}
                 </div>
               </ScrollReveal>
             </div>
@@ -288,42 +324,66 @@ export default async function LandingPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-700">
                     <Send className="h-4 w-4" />
-                    พนักงานคนที่ 3 · ระบบส่ง Inbox Auto ปิดการขาย 24 ชม.
+                    {isEn
+                      ? "Role 3 · 24/7 Auto-Inbox Sales Closer"
+                      : "พนักงานคนที่ 3 · ระบบส่ง Inbox Auto ปิดการขาย 24 ชม."}
                   </div>
                   <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                    เร็วๆ นี้ (Coming Soon)
+                    {isEn ? "Coming Soon" : "เร็วๆ นี้ (Coming Soon)"}
                   </span>
                 </div>
                 <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
-                  ลูกค้าเม้นต์สนใจปุ๊บ ส่ง Inbox Auto ทักหาและปิดการขายให้ทันที
+                  {isEn
+                    ? "Turn every 'Interested!' comment into an instant Messenger DM that closes the sale"
+                    : "ลูกค้าเม้นต์สนใจปุ๊บ ส่ง Inbox Auto ทักหาและปิดการขายให้ทันที"}
                 </h3>
                 <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
-                  ทำงานอัตโนมัติบน Cloud ตลอด 24 ชั่วโมง{" "}
-                  <strong className="font-semibold text-slate-800">
-                    ไม่ต้องเปิดคอมทิ้งไว้
-                  </strong>{" "}
-                  เพียงเชื่อมต่อเพจ Facebook, Instagram หรือ LINE OA เมื่อลูกค้าคอมเมนต์สอบถามหรือทักเข้ามา
-                  AI จะดึงเข้า Inbox ส่งรายละเอียดสินค้า โปรโมชัน และปิดออเดอร์ให้ทันทีแบบไม่หลุดสักแชท
+                  {isEn ? (
+                    <>
+                      Runs 24/7 in the cloud—
+                      <strong className="font-semibold text-slate-800">
+                        no need to leave your computer on.
+                      </strong>{" "}
+                      Connect your official Facebook Page or Instagram, and
+                      whenever a shopper comments, AI replies publicly and DMs
+                      your offer and checkout link automatically.
+                    </>
+                  ) : (
+                    <>
+                      ทำงานอัตโนมัติบน Cloud ตลอด 24 ชั่วโมง{" "}
+                      <strong className="font-semibold text-slate-800">
+                        ไม่ต้องเปิดคอมทิ้งไว้
+                      </strong>{" "}
+                      เพียงเชื่อมต่อเพจ Facebook, Instagram หรือ LINE OA เมื่อลูกค้าคอมเมนต์สอบถามหรือทักเข้ามา
+                      AI จะดึงเข้า Inbox ส่งรายละเอียดสินค้า โปรโมชัน และปิดออเดอร์ให้ทันทีแบบไม่หลุดสักแชท
+                    </>
+                  )}
                 </p>
                 <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    ลูกค้าเม้นต์ &ldquo;สนใจ / ขอราคา&rdquo; → ตอบคอมเมนต์ + ส่ง Inbox Auto ใน 1 วินาที
+                    {isEn
+                      ? 'Customer comments "Interested / Price?" → Public reply + Private DM in 1 second'
+                      : 'ลูกค้าเม้นต์ "สนใจ / ขอราคา" → ตอบคอมเมนต์ + ส่ง Inbox Auto ใน 1 วินาที'}
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    ตอบคำถามตามจุดขายสินค้า ส่งโปรโมชัน และแนบลิงก์ชำระเงินปิดการขายอัตโนมัติ
+                    {isEn
+                      ? "Answers product FAQs, sends bundle offers, and attaches direct checkout links"
+                      : "ตอบคำถามตามจุดขายสินค้า ส่งโปรโมชัน และแนบลิงก์ชำระเงินปิดการขายอัตโนมัติ"}
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-emerald-500" />
-                    เชื่อมต่อผ่าน Official API (Meta &amp; LINE) ทำงานตอนหลับได้ ปลอดภัย 100%
+                    {isEn
+                      ? "100% compliant Official Meta & Messaging APIs — safe while you sleep"
+                      : "เชื่อมต่อผ่าน Official API (Meta & LINE) ทำงานตอนหลับได้ ปลอดภัย 100%"}
                   </li>
                 </ul>
               </ScrollReveal>
 
               {/* Authentic Facebook Comment -> Real Facebook Messenger Auto-Inbox */}
               <ScrollReveal direction="right" delayMs={120}>
-                <FbAutoInboxMessengerMockup />
+                <FbAutoInboxMessengerMockup locale={locale} />
               </ScrollReveal>
             </div>
 
@@ -331,22 +391,33 @@ export default async function LandingPage() {
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <ScrollReveal direction="left" delayMs={120} className="order-2 lg:order-1 relative rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-white to-sky-50/60 p-6 md:p-8 shadow-xl shadow-slate-200/40">
                 <span className="absolute -top-3.5 left-6 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-bold text-amber-800 shadow-2xs">
-                  ⏳ เร็วๆ นี้ (Coming Soon)
+                  {isEn ? "⏳ Coming Soon" : "⏳ เร็วๆ นี้ (Coming Soon)"}
                 </span>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white shadow-lg">
                     <div className="flex items-center justify-between text-[11px] text-sky-300">
                       <span>9:16 TikTok / Reels</span>
                       <span className="rounded bg-sky-500/20 px-2 py-0.5 font-bold">
-                        โหมดถือสินค้าจริง
+                        {isEn ? "Product-in-Hand" : "โหมดถือสินค้าจริง"}
                       </span>
                     </div>
                     <div className="mt-8 rounded-xl bg-white/10 p-3 backdrop-blur-xs">
                       <p className="text-xs font-semibold text-amber-300">
-                        นักแสดง AI: คุณมายด์ (สายบิวตี้)
+                        {isEn
+                          ? "AI Creator: Maya (Skincare)"
+                          : "นักแสดง AI: คุณมายด์ (สายบิวตี้)"}
                       </p>
                       <p className="font-body mt-1 text-xs leading-snug text-white/90">
-                        &ldquo;ตัวนี้แหละค่ะที่ช่วยให้รอยสิวจางไวมาก เนื้อซึมไวไม่เหนียวเลย!&rdquo;
+                        {isEn ? (
+                          <>
+                            &ldquo;This is the serum that finally faded my dark
+                            spots—absorbs instantly with zero stickiness!&rdquo;
+                          </>
+                        ) : (
+                          <>
+                            &ldquo;ตัวนี้แหละค่ะที่ช่วยให้รอยสิวจางไวมาก เนื้อซึมไวไม่เหนียวเลย!&rdquo;
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -357,17 +428,23 @@ export default async function LandingPage() {
                         COMING SOON · MVP 2
                       </p>
                       <p className="mt-2 text-sm font-bold text-slate-900">
-                        ดาวน์โหลดไฟล์ MP4 คมชัดพร้อมยิงแอด
+                        {isEn
+                          ? "Download HD MP4 Ready for Paid Ads"
+                          : "ดาวน์โหลดไฟล์ MP4 คมชัดพร้อมยิงแอด"}
                       </p>
-                      <p className="font-body mt-2 text-xs text-slate-500 leading-relaxed">
-                        ฟีเจอร์เรนเดอร์คลิปรีวิว AI กำลังเตรียมเปิดให้ใช้งานในอัปเดตถัดไป ทดลองแต่งสคริปต์ล่วงหน้าได้แล้ววันนี้
+                      <p className="font-body mt-2 text-xs leading-relaxed text-slate-500">
+                        {isEn
+                          ? "AI UGC video rendering is launching in our next update. Preview the studio and generate ad scripts free today."
+                          : "ฟีเจอร์เรนเดอร์คลิปรีวิว AI กำลังเตรียมเปิดให้ใช้งานในอัปเดตถัดไป ทดลองแต่งสคริปต์ล่วงหน้าได้แล้ววันนี้"}
                       </p>
                     </div>
                     <Link
                       href="/dashboard/video-studio"
                       className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
                     >
-                      ดูตัวอย่างสตูดิโอ (เร็วๆ นี้)
+                      {isEn
+                        ? "Preview Studio (Coming Soon)"
+                        : "ดูตัวอย่างสตูดิโอ (เร็วๆ นี้)"}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -378,28 +455,52 @@ export default async function LandingPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3.5 py-1.5 text-xs font-bold text-indigo-700">
                     <Video className="h-4 w-4" />
-                    พนักงานคนที่ 4 · ครีเอทีฟ &amp; พรีเซนเตอร์ทำคลิป AI
+                    {isEn
+                      ? "Role 4 · AI UGC Video Ad Creator"
+                      : "พนักงานคนที่ 4 · ครีเอทีฟ & พรีเซนเตอร์ทำคลิป AI"}
                   </div>
                   <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                    เร็วๆ นี้ (Coming Soon)
+                    {isEn ? "Coming Soon" : "เร็วๆ นี้ (Coming Soon)"}
                   </span>
                 </div>
                 <h3 className="mt-4 text-3xl leading-[1.32] font-bold text-slate-900 md:text-4xl">
-                  เสกคลิปรีวิวสินค้า AI ลุคคนไทยสมจริง พร้อมยิง Ads ในไม่กี่นาที
+                  {isEn
+                    ? "Generate authentic 9:16 UGC product review videos ready for ads in minutes"
+                    : "เสกคลิปรีวิวสินค้า AI ลุคคนไทยสมจริง พร้อมยิง Ads ในไม่กี่นาที"}
                 </h3>
                 <p className="font-body mt-4 text-base leading-relaxed text-slate-600 md:text-lg">
-                  ไม่ต้องส่งสินค้าไปจ้างอินฟลูเอนเซอร์แล้วรอเป็นอาทิตย์ เลือกนายแบบ/นางแบบ AI
-                  สไตล์ถ่ายมือถือบ้านๆ อัปโหลดรูปสินค้า แล้วเลือกสร้างคลิปได้ถึง 2 โหมด
-                  พร้อมซับไตเติลภาษาไทยไม่สระลอย
+                  {isEn
+                    ? "Skip shipping samples and waiting weeks for creators. Pick a handheld-style AI presenter, upload your product photo, and render scroll-stopping vertical video ads in 2 modes."
+                    : "ไม่ต้องส่งสินค้าไปจ้างอินฟลูเอนเซอร์แล้วรอเป็นอาทิตย์ เลือกนายแบบ/นางแบบ AI สไตล์ถ่ายมือถือบ้านๆ อัปโหลดรูปสินค้า แล้วเลือกสร้างคลิปได้ถึง 2 โหมด พร้อมซับไตเติลภาษาไทยไม่สระลอย"}
                 </p>
                 <ul className="mt-6 space-y-2.5 text-sm font-medium text-slate-700">
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-indigo-500" />
-                    <strong>โหมด 1 (1 เครดิต):</strong> พูดรีวิวหน้ากล้อง + ตัดสลับภาพสินค้าฉลากคมชัด 100%
+                    {isEn ? (
+                      <span>
+                        <strong>Mode 1 (1 Credit):</strong> Talking-head review
+                        + crisp 100% accurate product B-roll
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>โหมด 1 (1 เครดิต):</strong> พูดรีวิวหน้ากล้อง +
+                        ตัดสลับภาพสินค้าฉลากคมชัด 100%
+                      </span>
+                    )}
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-4 w-4 text-indigo-500" />
-                    <strong>โหมด 2 (2 เครดิต):</strong> นักแสดง AI ถือสินค้าของคุณในมือพูดรีวิวจริงๆ
+                    {isEn ? (
+                      <span>
+                        <strong>Mode 2 (2 Credits):</strong> AI creator holding
+                        and reviewing your actual product in hand
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>โหมด 2 (2 เครดิต):</strong> นักแสดง AI
+                        ถือสินค้าของคุณในมือพูดรีวิวจริงๆ
+                      </span>
+                    )}
                   </li>
                 </ul>
               </ScrollReveal>
@@ -415,17 +516,23 @@ export default async function LandingPage() {
             <CuteDetectiveSvg excited className="h-28 w-28" />
           </div>
           <h2 className="mx-auto max-w-3xl text-3xl leading-[1.32] font-bold md:text-5xl">
-            ให้น้องนักสืบ SellScout ลุยงานหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน
+            {isEn
+              ? "Let SellScout Hunt for Active Buyers While You Close the Deals"
+              : "ให้น้องนักสืบ SellScout ลุยงานหลังบ้าน ส่วนคุณรอรับออเดอร์หน้าบ้าน"}
           </h2>
           <p className="font-body mx-auto mt-4 max-w-xl text-base text-sky-100/80 md:text-lg">
-            ทดลองใช้งานได้ทันที ผูก LINE Login เพื่อรับแจ้งเตือนโพสต์ลูกค้าพร้อมซื้อเข้ามือถือแบบเรียลไทม์
+            {isEn
+              ? "Start searching live public Facebook groups in seconds — no credit card required."
+              : "ทดลองใช้งานได้ทันที ผูก LINE Login เพื่อรับแจ้งเตือนโพสต์ลูกค้าพร้อมซื้อเข้ามือถือแบบเรียลไทม์"}
           </p>
           <div className="mt-8">
             <Link
               href="/login"
               className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-sky-400 to-indigo-500 px-8 py-4 text-base font-bold text-slate-950 shadow-xl shadow-sky-500/25 transition hover:brightness-110"
             >
-              ส่งนักสืบ AI ออกหาลูกค้าฟรีตอนนี้
+              {isEn
+                ? "Send Your AI Scout to Find Buyers Free"
+                : "ส่งนักสืบ AI ออกหาลูกค้าฟรีตอนนี้"}
               <ArrowRight className="h-5 w-5" />
             </Link>
           </div>
@@ -560,33 +667,45 @@ export default async function LandingPage() {
             ))}
           </div>
 
-          {/* Credit Breakdown & PromptPay Top-up Card */}
+          {/* Credit Breakdown & Top-up Card */}
           <div className="mx-auto mt-10 max-w-4xl rounded-3xl border border-sky-200/60 bg-white p-7 shadow-lg shadow-sky-500/5 md:p-8">
             <div className="grid gap-8 md:grid-cols-2">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-lg font-bold text-slate-900">
-                    ระบบเครดิตคลิป AI ทำงานอย่างไร?
+                    {isEn
+                      ? "How Do AI Video Credits Work?"
+                      : "ระบบเครดิตคลิป AI ทำงานอย่างไร?"}
                   </h4>
                   <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
-                    เร็วๆ นี้ (Coming Soon)
+                    {isEn ? "Coming Soon" : "เร็วๆ นี้ (Coming Soon)"}
                   </span>
                 </div>
                 <p className="font-body mt-1 text-sm text-slate-500">
-                  การหาลูกค้าและแจ้งเตือน LINE รวมอยู่ในแพ็กเกจรายเดือนแล้ว เครดิตจะถูกตัดเฉพาะตอนสั่งสร้างคลิปวิดีโอเท่านั้น:
+                  {isEn
+                    ? "Buyer discovery and 24/7 group watching are included in your plan. Video credits are only used when rendering AI UGC ad videos:"
+                    : "การหาลูกค้าและแจ้งเตือน LINE รวมอยู่ในแพ็กเกจรายเดือนแล้ว เครดิตจะถูกตัดเฉพาะตอนสั่งสร้างคลิปวิดีโอเท่านั้น:"}
                 </p>
                 <div className="mt-4 space-y-2.5 text-sm">
                   <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5">
                     <span className="font-medium text-slate-700">
-                      คลิปโหมดพูดหน้ากล้อง + ภาพสินค้าชัดเป๊ะ
+                      {isEn
+                        ? "Talking-head review + crisp product B-roll"
+                        : "คลิปโหมดพูดหน้ากล้อง + ภาพสินค้าชัดเป๊ะ"}
                     </span>
-                    <span className="font-bold text-sky-700">1 เครดิต</span>
+                    <span className="font-bold text-sky-700">
+                      {isEn ? "1 Credit" : "1 เครดิต"}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-2.5">
                     <span className="font-medium text-slate-700">
-                      คลิปโหมดนักแสดง AI ถือสินค้าในมือพูดรีวิว
+                      {isEn
+                        ? "AI creator holding your product in hand"
+                        : "คลิปโหมดนักแสดง AI ถือสินค้าในมือพูดรีวิว"}
                     </span>
-                    <span className="font-bold text-indigo-700">2 เครดิต</span>
+                    <span className="font-bold text-indigo-700">
+                      {isEn ? "2 Credits" : "2 เครดิต"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -594,10 +713,14 @@ export default async function LandingPage() {
               <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-sky-50/80 to-indigo-50/80 p-5">
                 <div>
                   <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-sky-700 shadow-2xs">
-                    รองรับสแกน QR PromptPay อัตโนมัติ
+                    {isEn
+                      ? "Instant Card, Apple Pay & Google Pay Checkout"
+                      : "รองรับสแกน QR PromptPay อัตโนมัติ"}
                   </span>
                   <h4 className="mt-3 text-base font-bold text-slate-900">
-                    เติมเครดิตทำคลิปเพิ่มได้ตลอด (เครดิตไม่หมดอายุ)
+                    {isEn
+                      ? "Top Up Video Credits Anytime (Never Expire)"
+                      : "เติมเครดิตทำคลิปเพิ่มได้ตลอด (เครดิตไม่หมดอายุ)"}
                   </h4>
                   <div className="mt-3 space-y-2 text-sm">
                     {topups.map((pack) => (
@@ -606,17 +729,21 @@ export default async function LandingPage() {
                         className="flex items-center justify-between rounded-xl bg-white/90 px-3.5 py-2 shadow-2xs"
                       >
                         <span className="font-semibold text-slate-800">
-                          {pack.nameTh}
+                          {isEn ? pack.nameEn : pack.nameTh}
                         </span>
                         <span className="font-bold text-slate-900">
-                          ฿{pack.priceThb.toLocaleString()}
+                          {isEn
+                            ? `$${pack.priceUsd.toLocaleString()}`
+                            : `฿${pack.priceThb.toLocaleString()}`}
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
-                  ชำระผ่าน Stripe Thailand เงินเข้าปุ๊บเครดิตเด้งเข้าบัญชีใน 3 วินาที ไม่ต้องส่งสลิป
+                  {isEn
+                    ? "Powered by Stripe — credits are added to your workspace immediately after payment."
+                    : "ชำระผ่าน Stripe Thailand เงินเข้าปุ๊บเครดิตเด้งเข้าบัญชีใน 3 วินาที ไม่ต้องส่งสลิป"}
                 </p>
               </div>
             </div>
@@ -632,7 +759,11 @@ export default async function LandingPage() {
               <DetectiveLogoIcon className="h-6 w-6" />
             </span>
             <span className="font-bold text-slate-900">SellScout</span>
-            <span>— นักสืบโซเชียล AI ประจำธุรกิจไทย</span>
+            <span>
+              {isEn
+                ? "— Your 24/7 AI Social Lead Scout"
+                : "— นักสืบโซเชียล AI ประจำธุรกิจไทย"}
+            </span>
           </div>
           <p>© 2026 SellScout. All rights reserved.</p>
         </div>

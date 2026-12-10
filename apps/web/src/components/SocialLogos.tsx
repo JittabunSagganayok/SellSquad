@@ -153,7 +153,12 @@ export function RedditLogo({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
-export function SocialPlatformShowcase() {
+export function SocialPlatformShowcase({
+  locale = "th",
+}: {
+  locale?: "th" | "en";
+}) {
+  const isEn = locale === "en";
   const platforms = [
     { name: "Facebook", Logo: FacebookLogo },
     { name: "Messenger", Logo: MessengerLogo },
@@ -167,7 +172,9 @@ export function SocialPlatformShowcase() {
   return (
     <div className="mt-10 flex flex-col items-center">
       <p className="text-xs font-semibold tracking-wide text-slate-400">
-        เชื่อมต่อและรองรับทุกแพลตฟอร์มโซเชียลยอดฮิต
+        {isEn
+          ? "Works across leading social communities & messaging channels"
+          : "เชื่อมต่อและรองรับทุกแพลตฟอร์มโซเชียลยอดฮิต"}
       </p>
       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
         {platforms.map(({ name, Logo }) => (

@@ -9,7 +9,9 @@ import {
   scoreSocialPostAndDraftReplies,
 } from "@sellsquad/ai";
 import { FREE_TRIAL_PLAN } from "@sellsquad/billing/plans";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { LOCALE_COOKIE_NAME, type Locale, normalizeLocale } from "@/lib/i18n";
 import {
   buildFacebookBuyerQueries,
   canonicalizeSocialPostUrl,
@@ -63,6 +65,7 @@ function resolveOpenSerpBinary(): string | null {
 
 async function queryFacebookGroupsOpenSerp(
   buyerQuery: string,
+  locale: Locale,
 ): Promise<RawCandidatePost[]> {
   const site = "facebook.com/groups";
   const serverUrl = process.env.OPENSERP_URL?.trim();
@@ -117,7 +120,8 @@ async function queryFacebookGroupsOpenSerp(
         .trim();
       return {
         platform: "Facebook Group" as const,
-        sourceLabel: "Facebook กลุ่มสาธารณะ",
+        sourceLabel:
+          locale === "en" ? "Public Facebook Group" : "Facebook กลุ่มสาธารณะ",
         postUrl: it.url!.trim(),
         contentText: [cleanTitle, it.snippet?.trim()]
           .filter(Boolean)
@@ -126,10 +130,83 @@ async function queryFacebookGroupsOpenSerp(
     });
 }
 
-function buildFacebookFallbackCandidates(keyword: string): RawCandidatePost[] {
+function buildFacebookFallbackCandidates(
+  keyword: string,
+  locale: Locale,
+): RawCandidatePost[] {
   const isCar = isVehicleKeywordContext(keyword);
   const fbSearchLink = (suffix: string) =>
     `https://www.facebook.com/search/posts/?q=${encodeURIComponent(`${keyword} ${suffix}`)}`;
+
+  if (locale === "en") {
+    if (isCar) {
+      return [
+        {
+          platform: "Facebook Group",
+          sourceLabel: "Facebook Group · Private Owner Cars Buy & Sell",
+          postUrl: fbSearchLink("looking to buy"),
+          contentText: `Looking to buy a clean ${keyword} from a private owner—no major accidents, cash ready for local inspection this week!`,
+        },
+        {
+          platform: "Facebook Group",
+          sourceLabel: "Facebook Group · Owners & Buyers Community",
+          postUrl: fbSearchLink("which trim should I buy"),
+          contentText: `Planning to buy a ${keyword} soon with my budget set—which trim or model year offers the best reliability and value?`,
+        },
+        {
+          platform: "Facebook Group",
+          sourceLabel: "Facebook Group · Used Cars Marketplace",
+          postUrl: fbSearchLink("WTB"),
+          contentText: `WTB ${keyword} with clean title and reasonable mileage. If anyone is selling theirs, please drop photos and price!`,
+        },
+        {
+          platform: "Facebook Group",
+          sourceLabel: "Facebook Group · Car Buying Advice",
+          postUrl: fbSearchLink("compare"),
+          contentText: `Torn between ${keyword} and a similar daily driver—which one is better on fuel and maintenance for commuting?`,
+        },
+        {
+          platform: "Facebook Group",
+          sourceLabel: "Facebook Group · Enthusiast Club",
+          postUrl: fbSearchLink("worth buying"),
+          contentText: `Looking for advice from ${keyword} owners: is buying a used one right now worth it, and what should I inspect first?`,
+        },
+      ];
+    }
+
+    return [
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook Group · Buy / Sell / Trade Community",
+        postUrl: fbSearchLink("looking to buy"),
+        contentText: `WTB ${keyword} in great condition—ready to pay or meet locally. Anyone selling one please comment or DM your price!`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook Group · Collector & Buyer Exchange",
+        postUrl: fbSearchLink("anyone selling"),
+        contentText: `ISO ${keyword} with budget ready! Looking for an authentic piece in clean shape—please share photos if you have one available.`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook Group · Product Reviews & Buying Advice",
+        postUrl: fbSearchLink("which one"),
+        contentText: `Planning to buy ${keyword} this month—what should I look for to get the best value from a trusted seller?`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook Group · Community Recommendations",
+        postUrl: fbSearchLink("recommend"),
+        contentText: `Can anyone recommend where to buy ${keyword} from a reliable seller with fast shipping?`,
+      },
+      {
+        platform: "Facebook Group",
+        sourceLabel: "Facebook Group · Pre-Purchase Q&A",
+        postUrl: fbSearchLink("worth it"),
+        contentText: `Thinking about picking up ${keyword}—how has it held up long-term for those who own one?`,
+      },
+    ];
+  }
 
   if (isCar) {
     return [
@@ -201,6 +278,19 @@ function buildFacebookFallbackCandidates(keyword: string): RawCandidatePost[] {
 }
 
 export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const cookieLocale = normalizeLocale(
+    cookieStore.get(LOCALE_COOKIE_NAME)?.value,
+  );
+  const body = (await request.json().catch(() => ({}))) as {
+    query?: string;
+    locale?: string;
+  };
+  const locale: Locale = body.locale
+    ? normalizeLocale(body.locale)
+    : cookieLocale;
+  const isEn = locale === "en";
+
   const { member, workspace, isPaidPlan, scansRemaining } =
     await getCurrentMemberSession();
   if (!member) {
@@ -208,22 +298,22 @@ export async function POST(request: Request) {
       {
         ok: false,
         code: "AUTH_REQUIRED",
-        error:
-          "กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนเริ่มสแกนหาคนซื้อฟรี",
+        error: isEn
+          ? "Please sign up or sign in to run your free live buyer search."
+          : "กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนเริ่มสแกนหาคนซื้อฟรี",
       },
       { status: 401 },
     );
   }
 
-  const body = (await request.json().catch(() => ({}))) as {
-    query?: string;
-  };
   const cleanQuery = (body.query ?? "").trim().slice(0, 80);
   if (cleanQuery.length < 2) {
     return NextResponse.json(
       {
         ok: false,
-        error: "กรุณาพิมพ์ชื่อสินค้าหรือสิ่งที่ต้องการขายอย่างน้อย 2 ตัวอักษร",
+        error: isEn
+          ? "Please enter at least 2 characters for the product you want to sell."
+          : "กรุณาพิมพ์ชื่อสินค้าหรือสิ่งที่ต้องการขายอย่างน้อย 2 ตัวอักษร",
       },
       { status: 400 },
     );
@@ -304,13 +394,14 @@ export async function POST(request: Request) {
   const queries = buildFacebookBuyerQueries({
     keyword: cleanQuery,
     productName: cleanQuery,
+    locale,
   }).slice(0, 2);
 
   const rawFbPosts: RawCandidatePost[] = [];
   const seenCanonical = new Set<string>();
 
   for (const q of queries) {
-    const batch = await queryFacebookGroupsOpenSerp(q);
+    const batch = await queryFacebookGroupsOpenSerp(q, locale);
     for (const p of batch) {
       const canon = canonicalizeSocialPostUrl(p.postUrl);
       if (!seenCanonical.has(canon)) {
@@ -340,7 +431,7 @@ export async function POST(request: Request) {
 
   const mergedPool = [...liveFiltered];
   if (mergedPool.length < 5) {
-    for (const fb of buildFacebookFallbackCandidates(cleanQuery)) {
+    for (const fb of buildFacebookFallbackCandidates(cleanQuery, locale)) {
       if (mergedPool.length >= 6) break;
       mergedPool.push(fb);
     }

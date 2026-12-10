@@ -421,6 +421,35 @@ async function main() {
         assert.ok(enBilling.includes("$19"));
         assert.ok(enBilling.includes("$59"));
 
+        // Zero-Thai audit across every route (member display name is user data, excluded)
+        const thaiRe = /[\u0E00-\u0E7F]+/g;
+        const leaks: string[] = [];
+        for (const path of [
+          "/?lang=en",
+          "/login",
+          "/dashboard",
+          "/dashboard/quick-sell",
+          "/dashboard/campaigns/new",
+          "/dashboard/leads",
+          "/dashboard/billing",
+          "/dashboard/video-studio",
+        ]) {
+          await page.goto(`${BASE_URL}${path}`, { waitUntil: "networkidle" });
+          if (path === "/dashboard/quick-sell") {
+            await page
+              .getByRole("button", { name: /Optional Search Filters/i })
+              .click()
+              .catch(() => {});
+          }
+          const text = (await page.locator("body").innerText()).replace(
+            /คุณภูมิ QA/g,
+            "",
+          ).replace(/(^|\s)ค(\s|$)/g, " "); // avatar initial of Thai test member name
+          const found = text.match(thaiRe);
+          if (found) leaks.push(`${path}: ${[...new Set(found)].slice(0, 8).join(" | ")}`);
+        }
+        assert.equal(leaks.length, 0, `Thai leaked in EN mode:\n${leaks.join("\n")}`);
+
         // Switch back to Thai cleanly
         await page.goto(`${BASE_URL}/?lang=th`, { waitUntil: "networkidle" });
       },

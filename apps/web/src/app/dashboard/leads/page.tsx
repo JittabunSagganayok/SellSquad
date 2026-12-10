@@ -151,9 +151,9 @@ function getPlatformStyle(platform: string): {
   };
 }
 
-function formatThaiDateTime(iso: string): string {
+function formatLocalizedDateTime(iso: string, isEn: boolean): string {
   try {
-    return new Date(iso).toLocaleString("th-TH", {
+    return new Date(iso).toLocaleString(isEn ? "en-US" : "th-TH", {
       day: "numeric",
       month: "short",
       hour: "2-digit",
@@ -323,16 +323,20 @@ export default function LeadInboxPage() {
       <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-xs">
         <Inbox className="mx-auto h-10 w-10 text-sky-600" />
         <h1 className="mt-3 text-xl font-bold text-slate-900">
-          เข้าสู่ระบบเพื่อเปิดดูถาดลูกค้าพร้อมซื้อของคุณ
+          {isEn
+            ? "Sign in to access your Buyer Lead Inbox"
+            : "เข้าสู่ระบบเพื่อเปิดดูถาดลูกค้าพร้อมซื้อของคุณ"}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          รายการโพสต์ลูกค้าที่เรดาร์สแกนเจอจะถูกเก็บแยกตามบัญชีของคุณอย่างปลอดภัย
+          {isEn
+            ? "All discovered buyer posts are securely isolated inside your personal workspace."
+            : "รายการโพสต์ลูกค้าที่เรดาร์สแกนเจอจะถูกเก็บแยกตามบัญชีของคุณอย่างปลอดภัย"}
         </p>
         <Link
           href="/login"
           className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
         >
-          เข้าสู่ระบบ / สมัครสมาชิก
+          {isEn ? "Sign In / Create Account" : "เข้าสู่ระบบ / สมัครสมาชิก"}
         </Link>
       </div>
     );
@@ -470,10 +474,14 @@ export default function LeadInboxPage() {
           <Loader2 className="h-5 w-5 shrink-0 animate-spin text-sky-600" />
           <div>
             <p className="font-bold">
-              กำลังสแกนหาโพสต์คนอยากซื้อใหม่จาก Facebook...
+              {isEn
+                ? "Searching Facebook groups for new buyer posts..."
+                : "กำลังสแกนหาโพสต์คนอยากซื้อใหม่จาก Facebook..."}
             </p>
             <p className="text-xs text-sky-700">
-              กรุณารอสักครู่ (ประมาณ 5–10 วินาที) ระบบกำลังคัดกรองโพสต์ให้ครับ
+              {isEn
+                ? "Please wait 5–10 seconds while we filter out seller spam."
+                : "กรุณารอสักครู่ (ประมาณ 5–10 วินาที) ระบบกำลังคัดกรองโพสต์ให้ครับ"}
             </p>
           </div>
         </div>
@@ -482,22 +490,34 @@ export default function LeadInboxPage() {
       {loading ? (
         <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500">
           <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-sky-600" />
-          กำลังโหลดรายการโพสต์ลูกค้าจากฐานข้อมูล...
+          {isEn
+            ? "Loading discovered buyer leads..."
+            : "กำลังโหลดรายการโพสต์ลูกค้าจากฐานข้อมูล..."}
         </div>
       ) : leads.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center">
           <Inbox className="mx-auto h-10 w-10 text-slate-300" />
           <h2 className="mt-3 text-base font-bold text-slate-800">
             {campaigns.length === 0
-              ? "ยังไม่มีรายการสินค้าหรือแคมเปญที่ตั้งสแกนไว้"
+              ? isEn
+                ? "No product or campaign configured yet"
+                : "ยังไม่มีรายการสินค้าหรือแคมเปญที่ตั้งสแกนไว้"
               : statusFilter !== "all"
-                ? "ไม่มีรายการโพสต์ในหมวดสถานะนี้"
-                : "ยังไม่มีโพสต์ลูกค้าในถาด กดปุ่มสแกนเพื่อเริ่มดึงโพสต์จริงได้เลย"}
+                ? isEn
+                  ? "No buyer posts in this status tab"
+                  : "ไม่มีรายการโพสต์ในหมวดสถานะนี้"
+                : isEn
+                  ? "No buyer leads in your inbox yet — click Search Now to pull live posts"
+                  : "ยังไม่มีโพสต์ลูกค้าในถาด กดปุ่มสแกนเพื่อเริ่มดึงโพสต์จริงได้เลย"}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {campaigns.length === 0
-              ? "เลือกโหมดที่ตรงกับคุณเพื่อเริ่มส่องหาคนอยากซื้อบนกลุ่ม Facebook สาธารณะ"
-              : "เมื่อเรดาร์ตรวจพบคนโพสต์ตามหาสินค้า โพสต์และร่างคำตอบ 3 โทนจะปรากฏที่นี่ทันที"}
+              ? isEn
+                ? "Choose your seller mode below to start finding active buyers in public Facebook groups."
+                : "เลือกโหมดที่ตรงกับคุณเพื่อเริ่มส่องหาคนอยากซื้อบนกลุ่ม Facebook สาธารณะ"
+              : isEn
+                ? "Whenever SellScout matches active buyer posts, they will appear here automatically."
+                : "เมื่อเรดาร์ตรวจพบคนโพสต์ตามหาสินค้า โพสต์และร่างคำตอบ 3 โทนจะปรากฏที่นี่ทันที"}
           </p>
 
           {campaigns.length === 0 ? (
@@ -507,13 +527,13 @@ export default function LeadInboxPage() {
                 className="inline-flex items-center gap-1.5 rounded-2xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700"
               >
                 <Tag className="h-3.5 w-3.5" />
-                ขายในนามบุคคล
+                {isEn ? "Sell as Individual" : "ขายในนามบุคคล"}
               </Link>
               <Link
                 href="/dashboard/campaigns/new"
                 className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                ขายในนามเพจ / ร้านค้า
+                {isEn ? "Sell as Page / Shop" : "ขายในนามเพจ / ร้านค้า"}
               </Link>
             </div>
           ) : (
@@ -525,7 +545,7 @@ export default function LeadInboxPage() {
                 className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-sky-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-60"
               >
                 <Search className="h-3.5 w-3.5" />
-                กดสแกนหาลูกค้าตอนนี้
+                {isEn ? "Search Buyers Now" : "กดสแกนหาลูกค้าตอนนี้"}
               </button>
             )
           )}
@@ -567,8 +587,9 @@ export default function LeadInboxPage() {
                       {lead.campaignName}
                     </span>
                     <span className="font-medium text-slate-500">
-                      {lead.groupOrSourceName ?? "โพสต์สาธารณะ"} ·{" "}
-                      {formatThaiDateTime(lead.createdAt)}
+                      {lead.groupOrSourceName ??
+                        (isEn ? "Public Group" : "โพสต์สาธารณะ")}{" "}
+                      · {formatLocalizedDateTime(lead.createdAt, isEn)}
                     </span>
                   </div>
 
@@ -578,7 +599,7 @@ export default function LeadInboxPage() {
                     >
                       {statusMeta.label}
                       {lead.status === "replied" && lead.repliedAt
-                        ? ` (${formatThaiDateTime(lead.repliedAt)})`
+                        ? ` (${formatLocalizedDateTime(lead.repliedAt, isEn)})`
                         : ""}
                     </span>
                     <span
@@ -604,7 +625,9 @@ export default function LeadInboxPage() {
                 </p>
 
                 <p className="mt-2 text-xs text-slate-500">
-                  <strong className="text-slate-700">AI สรุปความต้องการ:</strong>{" "}
+                  <strong className="text-slate-700">
+                    {isEn ? "AI Buyer Summary:" : "AI สรุปความต้องการ:"}
+                  </strong>{" "}
                   {lead.intentSummary}
                 </p>
 
@@ -697,7 +720,7 @@ export default function LeadInboxPage() {
                           ) : (
                             <CheckCircle2 className="h-3.5 w-3.5" />
                           )}
-                          ทำเครื่องหมายว่าตอบแล้ว
+                          {isEn ? "Mark as Replied" : "ทำเครื่องหมายว่าตอบแล้ว"}
                         </button>
                       ) : (
                         <button
@@ -713,7 +736,7 @@ export default function LeadInboxPage() {
                           ) : (
                             <RotateCcw className="h-3.5 w-3.5" />
                           )}
-                          ยกเลิกสถานะตอบแล้ว
+                          {isEn ? "Undo Replied" : "ยกเลิกสถานะตอบแล้ว"}
                         </button>
                       )}
 
@@ -731,7 +754,7 @@ export default function LeadInboxPage() {
                           ) : (
                             <EyeOff className="h-3.5 w-3.5" />
                           )}
-                          ข้ามโพสต์นี้
+                          {isEn ? "Skip Post" : "ข้ามโพสต์นี้"}
                         </button>
                       ) : (
                         <button
@@ -745,7 +768,7 @@ export default function LeadInboxPage() {
                           ) : (
                             <RotateCcw className="h-3.5 w-3.5" />
                           )}
-                          นำกลับเข้าถาดใหม่
+                          {isEn ? "Restore to Inbox" : "นำกลับเข้าถาดใหม่"}
                         </button>
                       )}
                     </div>
@@ -761,12 +784,12 @@ export default function LeadInboxPage() {
                           {copiedId === lead.id ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-emerald-600" />
-                              คัดลอกแล้ว!
+                              {isEn ? "Copied!" : "คัดลอกแล้ว!"}
                             </>
                           ) : (
                             <>
                               <Copy className="h-3.5 w-3.5" />
-                              คัดลอกคำตอบ
+                              {isEn ? "Copy Reply" : "คัดลอกคำตอบ"}
                             </>
                           )}
                         </button>

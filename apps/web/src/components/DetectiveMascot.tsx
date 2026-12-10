@@ -1,11 +1,12 @@
 "use client";
 
+import { useLocale } from "@/components/LocaleProvider";
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-const LIVE_BUYER_SIGNALS = [
+const LIVE_BUYER_SIGNALS_TH = [
   {
     source: "Facebook Group · รีวิวสกินแคร์",
     match: "สูงมาก",
@@ -23,6 +24,30 @@ const LIVE_BUYER_SIGNALS = [
     match: "สูงมาก",
     quote: "สนใจเซ็ตคู่ 2 ขวดค่ะ ผิวแพ้ง่ายใช้ได้ไหม ขอเลขบัญชีได้เลยค่ะ",
     status: "ส่ง Inbox ปิดการขายอัตโนมัติ",
+  },
+];
+
+const LIVE_BUYER_SIGNALS_EN = [
+  {
+    source: "Facebook Group · Watch Collectors",
+    match: "Very High",
+    quote:
+      "WTB Rolex Submariner 126610LN full set, cash ready for local meetup this week.",
+    status: "Instant Lead Alert Sent",
+  },
+  {
+    source: "Facebook Group · Used Cars Direct",
+    match: "Very High",
+    quote:
+      "Looking to buy a clean 2022+ Honda Civic from a private owner. Budget ready!",
+    status: "3 AI Reply Tones Ready",
+  },
+  {
+    source: "Facebook Group · Skincare Advice",
+    match: "High",
+    quote:
+      "Can anyone recommend a fragrance-free serum for post-acne dark spots under $40?",
+    status: "High-Intent Buyer Matched",
   },
 ];
 
@@ -110,21 +135,25 @@ export function CuteDetectiveSvg({
 /**
  * Editorial, Anti-Slop Hero Lockup:
  * Pairs the studio Shiba Scout mascot directly beside a single crisp, authentic
- * Live Buyer Signal UI card — zero stacked pills, zero sparkle/emoji clutter.
+ * Live Buyer Signal UI card — localized cleanly for TH and EN.
  */
 export function DetectiveHeroMascot() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
+  const signals = isEn ? LIVE_BUYER_SIGNALS_EN : LIVE_BUYER_SIGNALS_TH;
+
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     if (hovered) return;
     const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % LIVE_BUYER_SIGNALS.length);
+      setIndex((prev) => (prev + 1) % signals.length);
     }, 3800);
     return () => clearInterval(timer);
-  }, [hovered]);
+  }, [hovered, signals.length]);
 
-  const signal = LIVE_BUYER_SIGNALS[index]!;
+  const signal = signals[index % signals.length]!;
 
   return (
     <div className="mx-auto mb-8 flex max-w-xl flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
@@ -133,8 +162,12 @@ export function DetectiveHeroMascot() {
         type="button"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        onClick={() => setIndex((prev) => (prev + 1) % LIVE_BUYER_SIGNALS.length)}
-        title="คลิกดูตัวอย่างโพสต์ถัดไปที่ SellScout จับได้"
+        onClick={() => setIndex((prev) => (prev + 1) % signals.length)}
+        title={
+          isEn
+            ? "Click to preview next buyer signal"
+            : "คลิกดูตัวอย่างโพสต์ถัดไปที่ SellScout จับได้"
+        }
         className="animate-mascot-float relative shrink-0 cursor-pointer focus:outline-none"
       >
         <CuteDetectiveSvg
@@ -143,10 +176,10 @@ export function DetectiveHeroMascot() {
         />
       </button>
 
-      {/* Single Crisp Product-Grade Live Signal Card (No emoji/sparkle slop) */}
+      {/* Single Crisp Product-Grade Live Signal Card */}
       <div
-        key={index}
-        onClick={() => setIndex((prev) => (prev + 1) % LIVE_BUYER_SIGNALS.length)}
+        key={`${locale}-${index}`}
+        onClick={() => setIndex((prev) => (prev + 1) % signals.length)}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         className="animate-signal-swap relative w-full max-w-sm cursor-pointer rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 text-left shadow-[0_8px_30px_rgb(15,23,42,0.06)] backdrop-blur-md transition hover:border-sky-300/90"
@@ -154,7 +187,7 @@ export function DetectiveHeroMascot() {
         {/* Subtle speech pointer toward the mascot's magnifying glass on desktop */}
         <span
           aria-hidden="true"
-          className=" absolute top-1/2 -left-1.5 hidden h-3 w-3 -translate-y-1/2 rotate-45 border-b border-l border-slate-200/90 bg-white sm:block"
+          className="absolute top-1/2 -left-1.5 hidden h-3 w-3 -translate-y-1/2 rotate-45 border-b border-l border-slate-200/90 bg-white sm:block"
         />
 
         <div className="flex items-center justify-between gap-2">
@@ -166,7 +199,7 @@ export function DetectiveHeroMascot() {
             {signal.source}
           </span>
           <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
-            โอกาสซื้อ: {signal.match}
+            {isEn ? `Intent: ${signal.match}` : `โอกาสซื้อ: ${signal.match}`}
           </span>
         </div>
 
@@ -177,7 +210,7 @@ export function DetectiveHeroMascot() {
         <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[11px]">
           <span className="font-semibold text-sky-600">{signal.status}</span>
           <span className="text-slate-400">
-            {index + 1}/{LIVE_BUYER_SIGNALS.length} · คลิกดูถัดไป
+            {index + 1}/{signals.length} · {isEn ? "Click for next" : "คลิกดูถัดไป"}
           </span>
         </div>
       </div>
@@ -189,6 +222,8 @@ export function DetectiveHeroMascot() {
  * Clean, Minimalist Bottom-Right Companion Dock
  */
 export function DetectiveFloatingCompanion() {
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const [hovered, setHovered] = useState(false);
 
   return (
@@ -203,10 +238,10 @@ export function DetectiveFloatingCompanion() {
         <div className="text-left">
           <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            SellScout กำลังส่องโพสต์
+            {isEn ? "SellScout Radar Active" : "SellScout กำลังส่องโพสต์"}
           </p>
           <p className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-500 transition group-hover:text-sky-600">
-            เปิดถาดลูกค้าพร้อมซื้อ
+            {isEn ? "Open Buyer Lead Inbox" : "เปิดถาดลูกค้าพร้อมซื้อ"}
             <ArrowUpRight className="h-3 w-3" />
           </p>
         </div>

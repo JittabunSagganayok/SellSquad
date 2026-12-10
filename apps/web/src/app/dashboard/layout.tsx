@@ -4,7 +4,10 @@ import {
   DashboardSidebarNav,
 } from "@/components/DashboardSidebarAccount";
 import { DetectiveLogoIcon } from "@/components/DetectiveMascot";
+import { LanguageToggle } from "@/components/LocaleProvider";
+import { LOCALE_COOKIE_NAME, normalizeLocale } from "@/lib/i18n";
 import { getCurrentMemberSession } from "@/lib/member-session";
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +17,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+  const isEn = locale === "en";
   const { member, workspace, scansRemaining } = await getCurrentMemberSession();
 
   const serializedMember = member
@@ -48,24 +54,29 @@ export default async function DashboardLayout({
           <span className="text-base font-bold text-slate-900">SellScout</span>
         </Link>
 
-        {serializedMember ? (
-          <Link
-            href="/dashboard/billing"
-            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
-          >
-            {serializedMember.name} ·{" "}
-            {serializedWorkspace?.planTier === "free_trial"
-              ? `ฟรี ${scansRemaining}/3`
-              : serializedWorkspace?.planTier?.toUpperCase()}
-          </Link>
-        ) : (
-          <Link
-            href="/login"
-            className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white"
-          >
-            เข้าสู่ระบบ
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          <LanguageToggle compact />
+          {serializedMember ? (
+            <Link
+              href="/dashboard/billing"
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+            >
+              {serializedMember.name} ·{" "}
+              {serializedWorkspace?.planTier === "free_trial"
+                ? isEn
+                  ? `Free ${scansRemaining}/3`
+                  : `ฟรี ${scansRemaining}/3`
+                : serializedWorkspace?.planTier?.toUpperCase()}
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white"
+            >
+              {isEn ? "Sign In" : "เข้าสู่ระบบ"}
+            </Link>
+          )}
+        </div>
       </header>
       <DashboardMobileNav />
 

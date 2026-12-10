@@ -192,17 +192,23 @@ export default async function DashboardOverviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                โพสต์ลูกค้าพร้อมซื้อล่าสุดที่เรดาร์จับได้จริง
+                {isEn
+                  ? "Latest Ready-to-Buy Leads Discovered"
+                  : "โพสต์ลูกค้าพร้อมซื้อล่าสุดที่เรดาร์จับได้จริง"}
               </h2>
               <p className="text-xs text-slate-500">
-                คลิกเข้าไปดูร่างคำตอบ 3 โทนและทำเครื่องหมายว่าตอบแล้วได้ที่หน้าถาดลูกค้า
+                {isEn
+                  ? "Open Buyer Leads to copy 3-tone AI replies and mark posts as replied."
+                  : "คลิกเข้าไปดูร่างคำตอบ 3 โทนและทำเครื่องหมายว่าตอบแล้วได้ที่หน้าถาดลูกค้า"}
               </p>
             </div>
             <Link
               href="/dashboard/leads"
               className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
             >
-              เปิดดูในถาดลูกค้าทั้งหมด ({stats.totalLeads})
+              {isEn
+                ? `View all leads (${stats.totalLeads})`
+                : `เปิดดูในถาดลูกค้าทั้งหมด (${stats.totalLeads})`}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -241,7 +247,7 @@ export default async function DashboardOverviewPage() {
                     href="/dashboard/leads"
                     className="font-bold text-sky-600 hover:underline"
                   >
-                    ดูคำตอบ AI →
+                    {isEn ? "View AI Replies →" : "ดูคำตอบ AI →"}
                   </Link>
                   <a
                     href={lead.postUrl}
@@ -249,7 +255,7 @@ export default async function DashboardOverviewPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800"
                   >
-                    เปิดโพสต์จริง
+                    {isEn ? "Open Post" : "เปิดโพสต์จริง"}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>

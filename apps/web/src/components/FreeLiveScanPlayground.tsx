@@ -115,6 +115,14 @@ export function FreeLiveScanPlayground() {
   } | null>(null);
 
   useEffect(() => {
+    setQuery((prev) => {
+      if (isEn && prev === "Rolex Submariner มือสอง") return "Rolex Submariner";
+      if (!isEn && prev === "Rolex Submariner") return "Rolex Submariner มือสอง";
+      return prev;
+    });
+  }, [isEn]);
+
+  useEffect(() => {
     // Sync pending newsletter email if user just returned from LINE Login
     fetch("/api/member/email").catch(() => {});
 
@@ -189,14 +197,22 @@ export function FreeLiveScanPlayground() {
         }
         setQuotaExhausted(true);
         setErrorMsg(
-          data.error ?? "คุณใช้สิทธิ์ทดลองค้นหาฟรีครบ 3 ครั้งแล้ว",
+          data.error ??
+            (isEn
+              ? "You have used all 3 free live trial searches."
+              : "คุณใช้สิทธิ์ทดลองค้นหาฟรีครบ 3 ครั้งแล้ว"),
         );
         return;
       }
 
       if (!res.ok || !data.ok) {
         setScanning(false);
-        setErrorMsg(data.error ?? "ไม่สามารถสแกนได้ในขณะนี้");
+        setErrorMsg(
+          data.error ??
+            (isEn
+              ? "Unable to run live search right now."
+              : "ไม่สามารถสแกนได้ในขณะนี้"),
+        );
         return;
       }
 
@@ -211,7 +227,11 @@ export function FreeLiveScanPlayground() {
         lockedLeads: data.lockedLeads ?? [],
       });
     } catch {
-      setErrorMsg("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
+      setErrorMsg(
+        isEn
+          ? "Connection error — please try again."
+          : "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์",
+      );
     } finally {
       setScanning(false);
     }
@@ -231,7 +251,11 @@ export function FreeLiveScanPlayground() {
     setAuthErrorMsg(null);
     const cleanEmail = signupEmail.trim().toLowerCase();
     if (provider === "line" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setAuthErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE");
+      setAuthErrorMsg(
+        isEn
+          ? "Please enter a valid email address before continuing."
+          : "กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE",
+      );
       return;
     }
 
@@ -426,7 +450,9 @@ export function FreeLiveScanPlayground() {
                 href="#pricing"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
               >
-                ดูแพ็กเกจเริ่มต้น ฿199 / Pro Radar ฿590
+                {isEn
+                  ? "View Starter ($6) / Pro Radar ($19)"
+                  : "ดูแพ็กเกจเริ่มต้น ฿199 / Pro Radar ฿590"}
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
             )}
@@ -441,13 +467,24 @@ export function FreeLiveScanPlayground() {
                 <CuteDetectiveSvg className="h-14 w-14 shrink-0" />
                 <div>
                   <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
-                    สำหรับสมาชิกเท่านั้น · ไม่มีค่าใช้จ่าย
+                    {isEn
+                      ? "Members Only · 100% Free"
+                      : "สำหรับสมาชิกเท่านั้น · ไม่มีค่าใช้จ่าย"}
                   </span>
                   <h3 className="mt-1 text-base font-bold text-slate-900 md:text-lg">
-                    สมัครสมาชิกฟรีเพื่อดูผลสแกน &ldquo;{query}&rdquo;
+                    {isEn ? (
+                      <>
+                        Sign up free to view buyer results for &ldquo;{query}
+                        &rdquo;
+                      </>
+                    ) : (
+                      <>สมัครสมาชิกฟรีเพื่อดูผลสแกน &ldquo;{query}&rdquo;</>
+                    )}
                   </h3>
                   <p className="font-body text-xs text-slate-500">
-                    รับสิทธิ์กดสแกนหาคนซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (ไม่ต้องผูกบัตรเครดิต)
+                    {isEn
+                      ? "Includes 3 free live buyer searches directly on the web (no credit card required)."
+                      : "รับสิทธิ์กดสแกนหาคนซื้อสดบนหน้าเว็บฟรี 3 ครั้ง (ไม่ต้องผูกบัตรเครดิต)"}
                   </p>
                 </div>
               </div>
@@ -463,7 +500,10 @@ export function FreeLiveScanPlayground() {
             <div className="mt-4 space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700">
-                  อีเมลสำหรับติดตามข่าวสารและอัปเดต <span className="text-rose-500">*</span>
+                  {isEn
+                    ? "Email Address"
+                    : "อีเมลสำหรับติดตามข่าวสารและอัปเดต"}{" "}
+                  <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -482,26 +522,36 @@ export function FreeLiveScanPlayground() {
               )}
 
               <div className="flex flex-col gap-2.5 sm:flex-row">
-                <button
-                  type="button"
-                  disabled={authSubmitting}
-                  onClick={() => handleQuickMemberSignIn("line")}
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60"
-                >
-                  <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
-                  เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที
-                </button>
-                {oauthGoogleEnabled && (
+                {(oauthGoogleEnabled || isEn) && (
                   <button
                     type="button"
                     disabled={authSubmitting}
                     onClick={() => handleQuickMemberSignIn("google")}
-                    className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                    className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs transition disabled:opacity-60 ${
+                      isEn
+                        ? "flex-1 bg-slate-900 font-bold text-white shadow-xs hover:bg-slate-800"
+                        : "border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50"
+                    }`}
                   >
                     <GoogleLogo className="h-4 w-4 shrink-0" />
-                    เข้าสู่ระบบด้วย Google
+                    {isEn
+                      ? "Continue with Google & View Results"
+                      : "เข้าสู่ระบบด้วย Google"}
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={authSubmitting}
+                  onClick={() => handleQuickMemberSignIn("line")}
+                  className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#06C755] px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:brightness-105 disabled:opacity-60 ${
+                    isEn ? "" : "flex-1"
+                  }`}
+                >
+                  <LineLogo className="h-4 w-4 rounded-sm ring-1 ring-white/40" />
+                  {isEn
+                    ? "Continue with LINE"
+                    : "เข้าสู่ระบบด้วย LINE แล้วดูผลสแกนทันที"}
+                </button>
               </div>
             </div>
           </div>
@@ -512,14 +562,33 @@ export function FreeLiveScanPlayground() {
           <div className="mt-6 space-y-4 border-t border-slate-100 pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-slate-900">
-                พบโพสต์ที่เกี่ยวข้องกับ &ldquo;{scanResult.query}&rdquo; จำนวน{" "}
-                <span className="text-sky-600">{scanResult.totalFound} รายการ</span>{" "}
-                <span className="text-xs font-normal text-slate-500">
-                  (โหมดทดลองฟรีเปิดดูเต็ม 2 รายการแรก)
-                </span>
+                {isEn ? (
+                  <>
+                    Found{" "}
+                    <span className="text-sky-600">
+                      {scanResult.totalFound} buyer posts
+                    </span>{" "}
+                    for &ldquo;{scanResult.query}&rdquo;{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      (Free trial unlocks the top 2 results)
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    พบโพสต์ที่เกี่ยวข้องกับ &ldquo;{scanResult.query}&rdquo; จำนวน{" "}
+                    <span className="text-sky-600">
+                      {scanResult.totalFound} รายการ
+                    </span>{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      (โหมดทดลองฟรีเปิดดูเต็ม 2 รายการแรก)
+                    </span>
+                  </>
+                )}
               </p>
               <span className="text-xs font-medium text-slate-500">
-                เหลือโควตาสแกนฟรี {scansRemaining}/{scansMax} ครั้ง
+                {isEn
+                  ? `Free searches left: ${scansRemaining}/${scansMax}`
+                  : `เหลือโควตาสแกนฟรี ${scansRemaining}/${scansMax} ครั้ง`}
               </span>
             </div>
 
@@ -558,7 +627,9 @@ export function FreeLiveScanPlayground() {
                     {lead.suggestedReply ? (
                       <div className="mt-3 rounded-xl border border-slate-200/80 bg-white p-3">
                         <p className="text-[11px] font-bold text-sky-700">
-                          ข้อความตอบคอมเมนต์ที่ AI ร่างให้:
+                          {isEn
+                            ? "AI Suggested Comment Reply:"
+                            : "ข้อความตอบคอมเมนต์ที่ AI ร่างให้:"}
                         </p>
                         <p className="font-body mt-1 text-xs leading-relaxed text-slate-700">
                           {lead.suggestedReply}
@@ -600,12 +671,12 @@ export function FreeLiveScanPlayground() {
                         {copiedId === lead.id ? (
                           <>
                             <Check className="h-3 w-3 text-emerald-600" />
-                            คัดลอกแล้ว
+                            {isEn ? "Copied" : "คัดลอกแล้ว"}
                           </>
                         ) : (
                           <>
                             <Copy className="h-3 w-3" />
-                            คัดลอกคำตอบ
+                            {isEn ? "Copy Reply" : "คัดลอกคำตอบ"}
                           </>
                         )}
                       </button>
@@ -639,16 +710,17 @@ export function FreeLiveScanPlayground() {
                     >
                       <span>
                         <strong>{item.sourceLabel}:</strong> {item.teaserText}{" "}
-                        พร้อมซื้อนัดรับได้รบกวนทักแชทแจ้งรายละเอียด
+                        {isEn
+                          ? "ready to buy, please DM photos and pricing details"
+                          : "พร้อมซื้อนัดรับได้รบกวนทักแชทแจ้งรายละเอียด"}
                       </span>
                       <span className="font-bold text-emerald-700">
-                        โอกาสซื้อ:{" "}
-                        {
-                          getIntentLabelFromScore(
-                            item.intentScore,
-                            item.intentLabelTh,
-                          ).label
-                        }
+                        {isEn ? "Buyer Intent:" : "โอกาสซื้อ:"}{" "}
+                        {formatIntentTierLabel(
+                          item.intentScore,
+                          locale,
+                          item.intentLabelTh,
+                        )}
                       </span>
                     </div>
                   ))}
@@ -662,17 +734,35 @@ export function FreeLiveScanPlayground() {
                     </span>
                     <div>
                       <p className="text-sm font-bold text-slate-900">
-                        ปลดล็อกอีก {scanResult.lockedLeads.length} โพสต์ หรือเปิดระบบเฝ้าโพสต์ + แจ้งเตือนทาง LINE อัตโนมัติ
+                        {isEn
+                          ? `Unlock ${scanResult.lockedLeads.length} more buyer posts or enable 24/7 automated group watching`
+                          : `ปลดล็อกอีก ${scanResult.lockedLeads.length} โพสต์ หรือเปิดระบบเฝ้าโพสต์ + แจ้งเตือนทาง LINE อัตโนมัติ`}
                       </p>
                       <p className="font-body mt-0.5 text-xs text-slate-500">
-                        กดค้นหาโพสต์คนซื้อเองเลือก{" "}
-                        <strong className="text-slate-800">
-                          Starter Search ฿199 / 30 วัน
-                        </strong>{" "}
-                        (รีเซ็ตโควตาทุก 5 ชม.) หรือให้เฝ้ารอโพสต์ + แจ้งเตือน LINE + AI ร่างตอบคอมเมนต์เลือก{" "}
-                        <strong className="text-sky-700">
-                          Pro Radar ฿590/เดือน
-                        </strong>
+                        {isEn ? (
+                          <>
+                            Search on demand with{" "}
+                            <strong className="text-slate-800">
+                              Starter Search ($6 / 30 days)
+                            </strong>{" "}
+                            (10 searches per 5h reset), or unlock 24/7 watching
+                            + AI reply drafting with{" "}
+                            <strong className="text-sky-700">
+                              Pro Radar ($19/month)
+                            </strong>
+                          </>
+                        ) : (
+                          <>
+                            กดค้นหาโพสต์คนซื้อเองเลือก{" "}
+                            <strong className="text-slate-800">
+                              Starter Search ฿199 / 30 วัน
+                            </strong>{" "}
+                            (รีเซ็ตโควตาทุก 5 ชม.) หรือให้เฝ้ารอโพสต์ + แจ้งเตือน LINE + AI ร่างตอบคอมเมนต์เลือก{" "}
+                            <strong className="text-sky-700">
+                              Pro Radar ฿590/เดือน
+                            </strong>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>

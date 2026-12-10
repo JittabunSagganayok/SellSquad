@@ -42,7 +42,11 @@ export default function LoginPage() {
     // Require manual email before LINE Login (since LINE doesn't always return email);
     // Google OAuth returns the user's real verified Gmail automatically!
     if (provider === "line" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg("กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE");
+      setErrorMsg(
+        isEn
+          ? "Please enter a valid email address before continuing."
+          : "กรุณากรอกอีเมลให้ถูกต้องก่อนเข้าสู่ระบบด้วย LINE",
+      );
       return;
     }
 
@@ -207,7 +211,9 @@ export default function LoginPage() {
 
         <p className="mt-5 flex items-center gap-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          การเข้าสู่ระบบได้รับการคุ้มครองด้วยมาตรฐานความปลอดภัยของ LINE
+          {isEn
+            ? "Protected by industry-standard OAuth 2.0 authentication"
+            : "การเข้าสู่ระบบได้รับการคุ้มครองด้วยมาตรฐานความปลอดภัยของ LINE"}
         </p>
       </div>
     </div>
