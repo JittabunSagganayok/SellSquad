@@ -37,6 +37,7 @@ interface RawCandidatePost {
   contentText: string;
   rawTitle?: string;
   rawSnippet?: string;
+  isFallbackSearch?: boolean;
 }
 
 function buildFacebookFallbackCandidates(
@@ -299,13 +300,13 @@ export async function POST(request: Request) {
     quotaScansRemaining = quota.scansRemaining;
   }
 
-  // Facebook-only buyer-intent discovery (sequential high-precision queries)
+  // Facebook-only buyer-intent discovery (sequential high-precision queries; runs 3rd query if needed)
   const searchTerm = normalizeBuyerSearchTerm(cleanQuery);
   const queries = buildFacebookBuyerQueries({
     keyword: searchTerm,
     productName: searchTerm,
     locale,
-  }).slice(0, 2);
+  }).slice(0, 3);
 
   const sourceLabel =
     locale === "en" ? "Public Facebook Group" : "Facebook กลุ่มสาธารณะ";
@@ -313,6 +314,7 @@ export async function POST(request: Request) {
   const seenCanonical = new Set<string>();
 
   for (let i = 0; i < queries.length; i++) {
+    if (i >= 2 && rawFbPosts.length >= 6) break;
     const batch = await runSingleFacebookGroupOpenSerpQuery(
       queries[i]!,
       8,
@@ -330,6 +332,7 @@ export async function POST(request: Request) {
           contentText: p.contentText,
           rawTitle: p.rawTitle,
           rawSnippet: p.rawSnippet,
+          isFallbackSearch: false,
         });
       }
     }
@@ -375,7 +378,7 @@ export async function POST(request: Request) {
   if (mergedPool.length < 5) {
     for (const fb of buildFacebookFallbackCandidates(searchTerm, locale)) {
       if (mergedPool.length >= 6) break;
-      mergedPool.push(fb);
+      mergedPool.push({ ...fb, isFallbackSearch: true });
     }
   }
 
@@ -438,6 +441,7 @@ export async function POST(request: Request) {
         intentLabelTh: tierMeta.labelTh,
         contentText: item.contentText.slice(0, 240),
         postUrl: item.postUrl,
+        isFallbackSearch: Boolean(item.isFallbackSearch),
         suggestedReply,
       };
     }),

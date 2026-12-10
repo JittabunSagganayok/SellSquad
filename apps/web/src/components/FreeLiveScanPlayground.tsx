@@ -28,6 +28,7 @@ interface UnlockedLeadItem {
   intentLabelTh?: "สูงมาก" | "สูง" | "กลาง" | "ต่ำ";
   contentText: string;
   postUrl: string;
+  isFallbackSearch?: boolean;
   suggestedReply: string | null;
 }
 
@@ -694,9 +695,19 @@ export function FreeLiveScanPlayground() {
                       href={lead.postUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-sky-700"
+                      className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white ${
+                        lead.isFallbackSearch
+                          ? "bg-amber-600 hover:bg-amber-700"
+                          : "bg-sky-600 hover:bg-sky-700"
+                      }`}
                     >
-                      {isEn ? "Open Post" : "เปิดโพสต์"}
+                      {lead.isFallbackSearch
+                        ? isEn
+                          ? "Search on Facebook"
+                          : "ค้นหาบน Facebook"
+                        : isEn
+                          ? "Open Post"
+                          : "เปิดโพสต์"}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
