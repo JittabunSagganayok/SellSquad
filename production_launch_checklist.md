@@ -45,6 +45,8 @@
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` (จาก Stripe CLI) | **`whsec_...`** จาก Stripe Dashboard Live Webhook |
 | `OPENSERP_URL` | `""` (รัน `openserp.exe` ในเครื่อง) | `http://openserp:7070` (Internal Private URL บน Railway) |
 | `CRON_SECRET` | `""` (`instrumentation.ts` ตั้งเวลา 60 วิในเครื่องให้อัตโนมัติ) | สุ่ม Secret ยาว 32+ ตัวอักษร สำหรับให้ Vercel/Railway Cron ยิง `GET /api/radar/tick` (`Authorization: Bearer <CRON_SECRET>`) ทุก 5–15 นาที |
+| `NEXT_PUBLIC_GA4_ID` | `""` (ปิดไว้ตอน Dev) | Measurement ID จาก Google Analytics 4 (ขึ้นต้นด้วย `G-XXXXXXXXXX`) |
+| `NEXT_PUBLIC_META_PIXEL_ID` | `""` (ปิดไว้ตอน Dev) | Dataset / Pixel ID จาก Meta Events Manager (ตัวเลข 15–16 หลัก) |
 
 ---
 
@@ -73,7 +75,22 @@
 
 ---
 
-## 5. 🛡️ ตรวจความปลอดภัย & คุณภาพก่อนกด Launch
+## 5. 📊 ติดตั้งและทดสอบระบบวัดผลโฆษณา (GA4, Meta Pixel & ลิงก์ UTM)
+
+- [ ] **สร้างและใส่ ID จริงบน Production (~10 นาที):**
+  - **GA4:** เข้า Google Analytics → Admin → Create Property → Web Stream → คัดลอก **Measurement ID (`G-XXXXXXXXXX`)** ใส่ใน `NEXT_PUBLIC_GA4_ID`
+  - **Meta Pixel:** เข้า Meta Events Manager → Connect Data → Web → Meta Pixel → คัดลอก **Dataset / Pixel ID** ใส่ใน `NEXT_PUBLIC_META_PIXEL_ID`
+- [ ] **ทดสอบยิง Event จริงด้วย Meta Pixel Helper + GA4 Realtime:**
+  - เข้า `https://<YOUR_DOMAIN>` → เช็กว่าขึ้น `PageView`
+  - กดทดลองสแกนฟรี → เช็กว่าขึ้น `Search` (`trial_scan`)
+  - กดสมัคร / ล็อกอิน → เช็กว่าขึ้น `CompleteRegistration` (`sign_up`)
+  - กดอัปเกรดแพ็กเกจ → เช็กว่าขึ้น `InitiateCheckout` (`begin_checkout`) และหลังจ่ายสำเร็จขึ้น `Purchase` (`purchase`)
+- [ ] **สร้างลิงก์ UTM ทุกช่องทางก่อนยิงแอด / แปะโปรไฟล์:**
+  - ใช้รูปแบบ `https://<YOUR_DOMAIN>/?utm_source=...&utm_medium=...&utm_campaign=...&utm_content=...` (เช่น `utm_source=tiktok&utm_medium=paid_social&utm_campaign=th_watch_q1&utm_content=clip1_rolex`) และเติม `&lang=en` สำหรับแอดฝั่ง US/EU
+
+---
+
+## 6. 🛡️ ตรวจความปลอดภัย & คุณภาพก่อนกด Launch
 
 - [ ] อุดช่องโหว่โหมด Dev: ตรวจสอบว่าปิดการล็อกอินแบบไม่ผ่าน OAuth จริงบน Production (`NODE_ENV === "production"` ต้องบังคับผ่าน LINE / Google OAuth จริงเท่านั้น)
 - [ ] รัน `npx --yes pnpm@10 typecheck` และ `npx --yes pnpm@10 build` ผ่านครบ 100%

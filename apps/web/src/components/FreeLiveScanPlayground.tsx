@@ -3,6 +3,7 @@
 import { CuteDetectiveSvg } from "@/components/DetectiveMascot";
 import { useLocale } from "@/components/LocaleProvider";
 import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
+import { trackEvent } from "@/lib/analytics";
 import { formatIntentTierLabel } from "@/lib/i18n";
 import {
   ArrowRight,
@@ -196,6 +197,7 @@ export function FreeLiveScanPlayground() {
           setScansRemaining(0);
         }
         setQuotaExhausted(true);
+        trackEvent("trial_quota_exhausted", { locale });
         setErrorMsg(
           data.error ??
             (isEn
@@ -225,6 +227,11 @@ export function FreeLiveScanPlayground() {
         totalFound: data.totalFound ?? 0,
         unlockedLeads: data.unlockedLeads ?? [],
         lockedLeads: data.lockedLeads ?? [],
+      });
+      trackEvent("trial_scan", {
+        search_term: data.query ?? targetQuery,
+        results: data.totalFound ?? 0,
+        locale,
       });
     } catch {
       setErrorMsg(
@@ -284,6 +291,7 @@ export function FreeLiveScanPlayground() {
         });
         const oauthData = (await oauthRes.json()) as { url?: string };
         if (oauthData.url) {
+          trackEvent("sign_up_start", { method: provider, source: "trial_modal" });
           window.location.href = oauthData.url;
           return;
         }
@@ -303,6 +311,7 @@ export function FreeLiveScanPlayground() {
         member?: MemberInfo;
       };
       if (data.ok && data.member) {
+        trackEvent("sign_up", { method: provider, source: "trial_modal" });
         setMember(data.member);
         setShowAuthModal(false);
         // Refresh session quota & immediately run the pending scan!

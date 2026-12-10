@@ -1,3 +1,4 @@
+import { Analytics } from "@/components/Analytics";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { LOCALE_COOKIE_NAME, normalizeLocale } from "@/lib/i18n";
 import type { Metadata } from "next";
@@ -68,6 +69,7 @@ export default async function RootLayout({
         <LocaleProvider initialLocale={initialLocale}>
           {children}
         </LocaleProvider>
+        <Analytics />
       </body>
     </html>
   );

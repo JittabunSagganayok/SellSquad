@@ -3,6 +3,7 @@
 import { CuteDetectiveSvg, DetectiveLogoIcon } from "@/components/DetectiveMascot";
 import { LanguageToggle, useLocale } from "@/components/LocaleProvider";
 import { GoogleLogo, LineLogo } from "@/components/SocialLogos";
+import { trackEvent } from "@/lib/analytics";
 import { Loader2, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,6 +72,7 @@ export default function LoginPage() {
         });
         const data = (await res.json()) as { url?: string };
         if (data.url) {
+          trackEvent("sign_up_start", { method: provider, source: "login_page" });
           window.location.href = data.url;
           return;
         }
@@ -87,6 +89,7 @@ export default function LoginPage() {
         });
         const data = (await res.json()) as { url?: string };
         if (data.url) {
+          trackEvent("sign_up_start", { method: provider, source: "login_page" });
           window.location.href = data.url;
           return;
         }
@@ -105,6 +108,7 @@ export default function LoginPage() {
 
       const data = (await res.json()) as { ok?: boolean };
       if (data.ok) {
+        trackEvent("sign_up", { method: provider, source: "login_page" });
         router.push("/dashboard");
         router.refresh();
       }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "@/components/LocaleProvider";
+import { trackEvent } from "@/lib/analytics";
 import {
   CREDIT_TOPUP_PACKS,
   FREE_TRIAL_PLAN,
@@ -8,12 +9,27 @@ import {
 } from "@sellsquad/billing/plans";
 import { Check, QrCode, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function BillingPage() {
   const { locale } = useLocale();
   const isEn = locale === "en";
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Stripe redirects back with ?paid=1 (top-up) or ?subscribed=1 (plan)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const kind = params.get("subscribed")
+      ? "subscription"
+      : params.get("paid")
+        ? "topup"
+        : null;
+    if (!kind) return;
+    const key = `sellscout_purchase_tracked_${kind}_${new Date().toDateString()}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    trackEvent("purchase", { kind, currency: isEn ? "USD" : "THB" });
+  }, [isEn]);
 
   async function startCheckout(payload: {
     kind: "subscription" | "topup";
@@ -21,6 +37,11 @@ export default function BillingPage() {
     packId?: "pack_10" | "pack_30";
   }) {
     setNotice(null);
+    trackEvent("begin_checkout", {
+      kind: payload.kind,
+      tier: payload.tier ?? payload.packId,
+      currency: isEn ? "USD" : "THB",
+    });
     const res = await fetch("/api/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
